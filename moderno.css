@@ -471,7 +471,8 @@ a:focus-visible, button:focus-visible {
     .nav.aberto { animation: mc-menu .25s var(--mc-curva); }
     .nav a::after { display: none; }
     .visite-card { grid-template-columns: 1fr; }
-    .visite-mapa { order: -1; min-height: 220px; }
+    .visite-mapa { order: -1; min-height: 260px; }
+    .visite-rota { bottom: 34px; }
 }
 @keyframes mc-menu { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @media (max-width: 620px) {
