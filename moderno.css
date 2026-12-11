@@ -489,3 +489,39 @@ a:focus-visible, button:focus-visible {
     .mc-anima [data-revelar] { opacity: 1; transform: none; transition: none; }
     .btn:hover, .servico:hover, .diferencial:hover, .banner-servicos:hover { transform: none; }
 }
+
+/* Mapa real clicável: abre a rota no Google Maps */
+a.visite-mapa { display: block; color: inherit; text-decoration: none; cursor: pointer; }
+.visite-mapa-real {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    pointer-events: none;
+    filter: saturate(.9);
+}
+.visite-rota {
+    position: absolute;
+    left: 50%;
+    bottom: 22px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border-radius: 999px;
+    background: var(--mc-azul);
+    color: #fff;
+    font-weight: 650;
+    font-size: .92rem;
+    white-space: nowrap;
+    box-shadow: 0 12px 26px rgba(10, 76, 192, .35);
+    transform: translateX(-50%);
+    transition: transform .25s var(--mc-curva), box-shadow .25s var(--mc-curva);
+}
+.visite-rota i { font-size: .95rem; }
+a.visite-mapa:hover .visite-rota,
+a.visite-mapa:focus-visible .visite-rota { transform: translateX(-50%) translateY(-3px); box-shadow: 0 16px 32px rgba(10, 76, 192, .45); }
+a.visite-mapa:focus-visible { outline: 3px solid var(--mc-azul); outline-offset: -3px; }
