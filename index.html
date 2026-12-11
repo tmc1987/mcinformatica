@@ -5,12 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MC Informática — Loja de Informática, Assistência Técnica, Novos e Usados</title>
     <meta name="description" content="MC Informática em Brodowski/SP: computadores, notebooks, periféricos e hardware, novos e usados, e assistência técnica especializada. Rua General Carneiro, 1641 — Centro. Atendimento pelo WhatsApp (16) 99619-8688.">
+    <link rel="canonical" href="https://www.mcinformatica.net.br/">
+    <meta name="theme-color" content="#0d2037">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:site_name" content="MC Informática">
+    <meta property="og:title" content="MC Informática — Assistência técnica e informática em Brodowski/SP">
+    <meta property="og:description" content="Manutenção, upgrade, formatação, montagem de PCs e recuperação de dados. Computadores e notebooks novos e usados. Orçamento pelo WhatsApp.">
+    <meta property="og:url" content="https://www.mcinformatica.net.br/">
+    <meta property="og:image" content="https://www.mcinformatica.net.br/img/og-mc-informatica.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="MC Informática, assistência técnica e loja de informática em Brodowski/SP">
+    <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" type="image/jpeg" href="img/logo.jpg">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous">
-    <link rel="stylesheet" href="style.css?v=20261204-site-media-1">
-    <link rel="stylesheet" href="refinamento.css?v=20261104-logo-1">
+    <link rel="stylesheet" href="style.css?v=20261211-moderno-1">
+    <link rel="stylesheet" href="refinamento.css?v=20261211-moderno-1">
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -31,6 +44,7 @@
       }
     }
     </script>
+    <link rel="stylesheet" href="moderno.css?v=20261211-moderno-1">
 </head>
 <body>
 
@@ -76,29 +90,30 @@
                 <a href="#servicos" class="btn btn-primario">Conhecer os serviços <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a>
                 <a href="produtos.html" class="btn btn-secundario"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Ver produtos</a>
             </div>
+            <p class="hero-status" data-status-loja hidden></p>
             <div class="hero-assinatura"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Rua General Carneiro, 1641 <span aria-hidden="true">•</span> Centro, Brodowski</div>
         </div>
 
         <div class="banner-servicos" aria-label="Destaques dos serviços da MC Informática">
             <div class="banner-cabecalho"><span><span class="banner-luz" aria-hidden="true"></span> NA BANCADA MC INFORMÁTICA</span><span id="banner-contador">01 / 05</span></div>
             <div class="banner-telas" id="banner-telas">
-                <article class="banner-tela is-active" data-servico="Formatação de computadores" data-video="img/animacao-formatacao-mcbit.mp4">
+                <article class="banner-tela is-active" data-servico="Formatação de computadores" data-video="img/animacao-formatacao-mcbit.mp4" data-poster="img/posters/animacao-formatacao-mcbit.webp">
                     <div class="banner-arte cena-formatacao" role="img" aria-label="Cena animada de instalação e configuração de um computador"><svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect class="scene-panel" x="85" y="31" width="338" height="212" rx="15"/><rect class="scene-screen" x="98" y="44" width="312" height="184" rx="8"/><text class="scene-kicker" x="118" y="75">MC / SISTEMA</text><circle class="scene-pulse" cx="385" cy="70" r="5"/><text class="scene-title" x="118" y="111">Preparando seu PC</text><rect class="scene-track" x="118" y="133" width="264" height="9" rx="5"/><rect class="scene-fill" x="118" y="133" width="264" height="9" rx="5"/><text class="scene-small" x="118" y="166">INSTALANDO DRIVERS E PROGRAMAS</text><path class="scene-code" d="M118 184h106m-106 13h170m-170 13h81"/><path class="scene-scan" d="M99 73h310"/><path class="scene-metal" d="M229 243v13h52v-13m-87 13h122"/><rect class="scene-tower" x="448" y="54" width="77" height="190" rx="11"/><circle class="scene-fan-ring" cx="486" cy="113" r="25"/><g class="scene-fan" style="transform-origin:486px 113px"><path d="M486 112c-17-12-13-23-5-24 9-1 12 9 5 24zm1 1c17-12 26-6 22 2-4 8-13 7-22-2zm-2 1c0 21-10 25-15 19-5-7 0-15 15-19z"/></g><circle class="scene-led" cx="486" cy="201" r="4"/></svg><span class="banner-arte-tag">SISTEMA PRONTO PARA USAR</span></div>
                     <div class="banner-conteudo"><span class="banner-categoria">01 / SISTEMAS</span><h2>Formatação e configuração</h2><p>Reinstalação do sistema, drivers e programas essenciais para seu notebook ou PC.</p><div class="banner-detalhes"><span>Sistema</span><span>Drivers</span><span>Programas essenciais</span></div><a href="#servicos">Conhecer o serviço <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
                 </article>
-                <article class="banner-tela" data-servico="Manutenção de notebooks e PCs" data-video="img/animacao-manutencao-mcbit.mp4" hidden>
+                <article class="banner-tela" data-servico="Manutenção de notebooks e PCs" data-video="img/animacao-manutencao-mcbit.mp4" data-poster="img/posters/animacao-manutencao-mcbit.webp" hidden>
                     <div class="banner-arte cena-manutencao" role="img" aria-label="Cena animada de diagnóstico, ventilação e manutenção"><svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect class="scene-panel" x="67" y="36" width="466" height="208" rx="15"/><path class="scene-divider" d="M354 51v178"/><text class="scene-kicker" x="91" y="70">DIAGNÓSTICO / 02</text><circle class="scene-fan-ring" cx="212" cy="142" r="62"/><circle class="scene-fan-ring scene-ring-inner" cx="212" cy="142" r="44"/><g class="scene-fan" style="transform-origin:212px 142px"><path d="M212 138c-38-28-27-56-7-52 20 4 22 25 7 52zm4 5c39-29 62-10 51 9-10 18-31 14-51-9zm-7 5c-1 49-29 59-42 43-14-16-1-36 42-43z"/></g><circle class="scene-hub" cx="212" cy="142" r="11"/><text class="scene-small" x="148" y="221">LIMPEZA • REVISÃO</text><text class="scene-kicker" x="381" y="78">SAÚDE DO PC</text><path class="scene-wave" d="M381 135h22l14-29 19 61 19-45 12 13h38"/><rect class="scene-track" x="381" y="184" width="122" height="7" rx="4"/><rect class="scene-meter" x="381" y="184" width="98" height="7" rx="4"/><text class="scene-small" x="381" y="216">TESTES EM ANDAMENTO</text><circle class="scene-pulse" cx="508" cy="63" r="5"/></svg><span class="banner-arte-tag">CUIDADO COM CADA DETALHE</span></div>
                     <div class="banner-conteudo"><span class="banner-categoria">02 / MANUTENÇÃO</span><h2>Seu equipamento bem cuidado</h2><p>Limpeza, troca de pasta térmica e reparos em notebooks e computadores.</p><div class="banner-detalhes"><span>Limpeza</span><span>Pasta térmica</span><span>Reparos</span></div><a href="#servicos">Conhecer o serviço <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
                 </article>
-                <article class="banner-tela" data-servico="Upgrade de desempenho" data-video="img/animacao-upgrade-mcbit-v8.mp4" hidden>
+                <article class="banner-tela" data-servico="Upgrade de desempenho" data-video="img/animacao-upgrade-mcbit-v8.mp4" data-poster="img/posters/animacao-upgrade-mcbit-v8.webp" hidden>
                     <div class="banner-arte cena-upgrade" role="img" aria-label="Cena animada de upgrade de SSD com dados ganhando velocidade"><svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><text class="scene-kicker" x="77" y="61">UPGRADE / DESEMPENHO</text><rect class="scene-drive-old" x="76" y="92" width="147" height="117" rx="12"/><text class="scene-small" x="99" y="128">ANTES</text><text class="scene-title" x="99" y="165">HD</text><path class="scene-code" d="M100 183h98"/><path class="scene-transfer" d="M246 151h98"/><circle class="scene-data-dot" cx="246" cy="151" r="5"/><circle class="scene-data-dot scene-data-dot-2" cx="246" cy="151" r="5"/><circle class="scene-data-dot scene-data-dot-3" cx="246" cy="151" r="5"/><g class="scene-ssd"><rect class="scene-drive-new" x="360" y="75" width="167" height="150" rx="14"/><path class="scene-chip-line" d="M379 99h129m-129 103h129"/><rect class="scene-chip" x="393" y="112" width="102" height="77" rx="7"/><text class="scene-title" x="421" y="158">SSD</text><circle class="scene-led" cx="506" cy="92" r="4"/></g><text class="scene-small" x="365" y="251">RESPOSTA MAIS RÁPIDA</text></svg><span class="banner-arte-tag">MAIS DESEMPENHO</span></div>
                     <div class="banner-conteudo"><span class="banner-categoria">03 / UPGRADE</span><h2>Mais velocidade para sua rotina</h2><p>Instalação de SSD, memória RAM e outros componentes para melhorar seu computador.</p><div class="banner-detalhes"><span>SSD</span><span>Memória RAM</span><span>Componentes</span></div><a href="#servicos">Conhecer o serviço <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
                 </article>
-                <article class="banner-tela" data-servico="Montagem de computadores" data-video="img/animacao-montagem-mcbit-v8.mp4" hidden>
+                <article class="banner-tela" data-servico="Montagem de computadores" data-video="img/animacao-montagem-mcbit-v8.mp4" data-poster="img/posters/animacao-montagem-mcbit-v8.webp" hidden>
                     <div class="banner-arte cena-montagem" role="img" aria-label="Cena animada de componentes sendo montados em um PC"><svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><text class="scene-kicker" x="70" y="57">MONTAGEM SOB MEDIDA</text><rect class="scene-case" x="80" y="73" width="197" height="189" rx="14"/><rect class="scene-case-inner" x="94" y="88" width="169" height="159" rx="8"/><circle class="scene-fan-ring" cx="176" cy="167" r="45"/><g class="scene-fan" style="transform-origin:176px 167px"><path d="M176 164c-28-21-20-40-5-38 15 3 16 18 5 38zm3 4c29-21 46-7 38 7-8 13-23 10-38-7zm-5 4c-1 35-21 43-31 31-10-12-1-27 31-31z"/></g><circle class="scene-hub" cx="176" cy="167" r="8"/><path class="scene-cable" d="M278 117h75m-75 53h75m-75 53h75"/><g class="scene-component scene-component-1"><rect x="357" y="98" width="153" height="38" rx="8"/><text x="373" y="123">PROCESSADOR</text></g><g class="scene-component scene-component-2"><rect x="357" y="151" width="153" height="38" rx="8"/><text x="373" y="176">MEMÓRIA RAM</text></g><g class="scene-component scene-component-3"><rect x="357" y="204" width="153" height="38" rx="8"/><text x="373" y="229">SSD / ARMAZEN.</text></g></svg><span class="banner-arte-tag">FEITO PARA VOCÊ</span></div>
                     <div class="banner-conteudo"><span class="banner-categoria">04 / MONTAGEM</span><h2>Um PC do seu jeito</h2><p>Computadores sob medida para trabalho, estudo ou jogos, dentro do seu orçamento.</p><div class="banner-detalhes"><span>Trabalho</span><span>Estudo</span><span>Jogos</span></div><a href="#servicos">Conhecer o serviço <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
                 </article>
-                <article class="banner-tela" data-servico="Recuperação de dados" data-video="img/animacao-recuperacao-dados-mcbit-v2.mp4" hidden>
+                <article class="banner-tela" data-servico="Recuperação de dados" data-video="img/animacao-recuperacao-dados-mcbit-v2.mp4" data-poster="img/posters/animacao-recuperacao-dados-mcbit-v2.webp" hidden>
                     <div class="banner-arte cena-dados" role="img" aria-label="Cena animada de arquivos transferidos para uma área segura"><svg viewBox="0 0 600 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><text class="scene-kicker" x="75" y="60">DADOS / PROTEÇÃO</text><rect class="scene-drive-old" x="76" y="87" width="150" height="140" rx="14"/><circle class="scene-fan-ring" cx="151" cy="145" r="35"/><circle class="scene-hub" cx="151" cy="145" r="11"/><circle class="scene-led" cx="193" cy="197" r="4"/><text class="scene-small" x="96" y="253">ORIGEM</text><path class="scene-transfer" d="M242 156h122"/><g class="scene-file scene-file-1"><rect x="248" y="143" width="22" height="27" rx="3"/><path d="M253 151h12m-12 5h9"/></g><g class="scene-file scene-file-2"><rect x="248" y="143" width="22" height="27" rx="3"/><path d="M253 151h12m-12 5h9"/></g><g class="scene-file scene-file-3"><rect x="248" y="143" width="22" height="27" rx="3"/><path d="M253 151h12m-12 5h9"/></g><path class="scene-vault" d="M397 122a45 45 0 0 1 85-18 44 44 0 0 1 27 79H390a34 34 0 0 1 7-61z"/><path class="scene-lock" d="M438 146v-12a17 17 0 0 1 34 0v12m-37 0h40v35h-40z"/><circle class="scene-pulse" cx="455" cy="162" r="4"/><text class="scene-small" x="414" y="221">DESTINO SEGURO</text></svg><span class="banner-arte-tag">SEUS ARQUIVOS IMPORTAM</span></div>
                     <div class="banner-conteudo"><span class="banner-categoria">05 / DADOS</span><h2>Ajuda para recuperar arquivos</h2><p>Backup e avaliação de recuperação de dados em HDs, SSDs e pen drives.</p><div class="banner-detalhes"><span>Backup</span><span>HD e SSD</span><span>Pen drives</span></div><a href="#servicos">Conhecer o serviço <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></a></div>
                 </article>
@@ -195,6 +210,29 @@
         </div>
     </main>
 
+    <!-- Visite a loja -->
+    <section class="visite" id="visite" aria-labelledby="visite-titulo">
+        <div class="visite-card">
+            <div class="visite-info">
+                <span class="secao-kicker">ONDE ESTAMOS</span>
+                <h2 id="visite-titulo">Venha até a loja</h2>
+                <p class="visite-endereco"><i class="fa-solid fa-location-dot" aria-hidden="true"></i><span><strong>Rua General Carneiro, 1641</strong><br>Centro &bull; Brodowski/SP</span></p>
+                <ul class="visite-horarios">
+                    <li data-dias="1,2,3,4,5"><span>Segunda a sexta</span><strong>9h às 18h</strong></li>
+                    <li data-dias="6"><span>Sábado</span><strong>9h às 13h</strong></li>
+                </ul>
+                <div class="visite-acoes">
+                    <a class="btn btn-primario" href="https://www.google.com/maps/search/?api=1&amp;query=MC+Inform%C3%A1tica+Rua+General+Carneiro+1641+Brodowski+SP" target="_blank" rel="noopener"><i class="fa-solid fa-route" aria-hidden="true"></i> Como chegar</a>
+                    <a class="btn btn-whatsapp link-whats" href="https://wa.me/5516996198688" data-whats="Olá! Vim pelo site da MC Informática."><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Chamar no WhatsApp</a>
+                </div>
+            </div>
+            <div class="visite-mapa" aria-hidden="true">
+                <span class="visite-pino"><img src="img/logo.jpg" alt=""></span>
+                <span class="visite-cidade">MC Informática &bull; Brodowski/SP</span>
+            </div>
+        </div>
+    </section>
+
     <section class="convite-loja" aria-labelledby="convite-titulo">
         <div class="convite-conteudo">
             <div><span class="secao-kicker">TECNOLOGIA PARA SUA ROTINA</span><h2 id="convite-titulo">Procurando seu próximo equipamento?</h2><p>Conheça nossa seleção de produtos novos e usados ou converse com a gente para encontrar a opção certa para você.</p></div>
@@ -241,7 +279,8 @@
         <i class="fa-brands fa-whatsapp"></i>
     </a>
 
-    <script src="app.js?v=20260924-3"></script>
-    <script src="banner.js?v=20261204-site-media-1"></script>
+    <script src="app.js?v=20261211-moderno-1"></script>
+    <script src="banner.js?v=20261211-moderno-1"></script>
+    <script src="moderno.js?v=20261211-moderno-1"></script>
 </body>
 </html>

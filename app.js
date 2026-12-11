@@ -117,9 +117,17 @@ function renderizarProdutos() {
     if (PRODUTOS.length === 0) {
         gradeProdutos.innerHTML = `
             <div class="catalogo-vazio">
-                <i class="fa-solid fa-boxes-packing"></i>
+                <span class="catalogo-vazio-icone"><i class="fa-solid fa-boxes-packing" aria-hidden="true"></i></span>
                 <h3>Estamos preparando nosso catálogo</h3>
                 <p>Chame a gente no WhatsApp e diga o que você procura — trabalhamos com equipamentos novos e usados, e conseguimos o que você precisa.</p>
+                <div class="catalogo-atalhos">
+                    <p class="catalogo-atalhos-titulo">O que você procura?</p>
+                    <div class="catalogo-atalhos-lista">
+                        ${["notebooks", "computadores", "perifericos", "hardware", "acessorios"]
+                            .map((slug) => `<button type="button" class="catalogo-atalho" data-whats="Olá! Vim pelo site da MC Informática e procuro: ${CATEGORIAS[slug]}. O que vocês têm disponível?"><i class="${ICONES[slug]}" aria-hidden="true"></i> ${CATEGORIAS[slug]}</button>`)
+                            .join("")}
+                    </div>
+                </div>
                 <button class="btn btn-whatsapp" data-whats="Olá! Vim pelo site da MC Informática e gostaria de saber o que vocês têm disponível.">
                     <i class="fa-brands fa-whatsapp"></i> Falar com a loja
                 </button>

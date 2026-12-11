@@ -13,38 +13,54 @@
     let transicao;
     let pausadoPeloUsuario = false;
 
-    // Reproduz o vídeo apenas no destaque visível e respeita a pausa da página.
-    telas.forEach(tela => {
+    // Economia de dados: com "economizar dados" ligado ou rede 2G, fica só a imagem.
+    const conexao = navigator.connection || {};
+    const economizarDados = Boolean(conexao.saveData) || /(^|-)2g$/.test(conexao.effectiveType || "");
+    let bannerNaTela = true;
+
+    // Cada vídeo só é baixado quando o destaque dele aparece (antes, os 5 carregavam juntos).
+    function prepararVideo(tela) {
+        const existente = tela.querySelector(".banner-video");
+        if (existente) return existente;
         const caminho = tela.dataset.video;
         const arte = tela.querySelector(".banner-arte");
-        if (!caminho || !arte) return;
+        if (!caminho || !arte || economizarDados) return null;
         const video = document.createElement("video");
         video.className = "banner-video";
-        video.src = caminho;
-        video.autoplay = true;
         video.muted = true;
         video.loop = true;
         video.playsInline = true;
-        video.preload = "metadata";
+        video.setAttribute("muted", "");
+        video.setAttribute("playsinline", "");
         video.setAttribute("aria-hidden", "true");
+        video.preload = "auto";
+        if (tela.dataset.poster) {
+            video.poster = tela.dataset.poster;
+            arte.style.setProperty("--poster", `url("${tela.dataset.poster}")`);
+        }
+        video.src = caminho;
         arte.classList.add("has-banner-video");
-        video.addEventListener("loadedmetadata", () => {
-            if (tela === telas[atual]) {
-                try { video.currentTime = 0; } catch {}
-            }
-        });
         video.addEventListener("error", () => {
             video.remove();
             arte.classList.remove("has-banner-video");
         }, { once: true });
         arte.prepend(video);
-    });
+        return video;
+    }
+
+    // Pausa o vídeo quando o carrossel sai da tela.
+    if ("IntersectionObserver" in window) {
+        new IntersectionObserver((entradas) => {
+            bannerNaTela = entradas[0].isIntersecting;
+            sincronizarVideos();
+        }, { threshold: 0.15 }).observe(banner);
+    }
 
     function sincronizarVideos() {
         telas.forEach((tela, indice) => {
             const video = tela.querySelector(".banner-video");
             if (!video) return;
-            const deveReproduzir = indice === atual && !document.hidden && !movimentoReduzido.matches && !pausadoPeloUsuario;
+            const deveReproduzir = indice === atual && bannerNaTela && !document.hidden && !movimentoReduzido.matches && !pausadoPeloUsuario;
             if (deveReproduzir) video.play().catch(() => {});
             else video.pause();
         });
@@ -77,7 +93,7 @@
         atual = proximo;
         telas[atual].hidden = false;
         telas[atual].classList.add("is-active");
-        const videoAtivo = telas[atual].querySelector(".banner-video");
+        const videoAtivo = prepararVideo(telas[atual]);
         if (videoAtivo) {
             try { videoAtivo.currentTime = 0; } catch {}
         }
