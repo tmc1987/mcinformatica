@@ -74,18 +74,31 @@
     { nome: "Recebido", st: ["aberta", "recebido", "recebida"] },
     { nome: "Em avaliação", st: ["em_analise", "em_avaliacao"] },
     { nome: "Aguardando aprovação", st: ["aguardando_aprovacao"] },
-    { nome: "Em manutenção", st: ["aprovada", "em_manutencao", "fila_manutencao", "aguardando_peca"] },
+    { nome: "Fila de manutenção", st: ["aprovada", "fila_manutencao", "aguardando_peca"] },
+    { nome: "Em manutenção", st: ["em_manutencao"] },
     { nome: "Pronto para retirada", st: ["concluida", "pronto_retirada"] },
     { nome: "Entregue", st: ["entregue"] }
   ];
   const passoDe = (st) => { const i = PASSOS.findIndex((p) => p.st.includes(String(st || "").toLowerCase())); return i < 0 ? 0 : i; };
+  /* Cliente já decidiu todos os itens, mas a loja ainda não moveu a OS */
+  const respondida = (o) => {
+    const itens = ((o.financial_breakdown || {}).items) || [];
+    return itens.length > 0 && !itens.some((i) => i.approval_status === "pending");
+  };
+  /* Nome do passo: "Aguardando peça" ocupa o lugar da fila enquanto a peça não chega */
+  const nomePasso = (o, i) => {
+    const st = String(o.status || "").toLowerCase();
+    if (PASSOS[i].nome === "Fila de manutenção" && st === "aguardando_peca") return "Aguardando peça";
+    if (PASSOS[i].nome === "Aguardando aprovação" && st === "aguardando_aprovacao" && respondida(o)) return "Aprovação respondida";
+    return PASSOS[i].nome;
+  };
   const encerrada = (o) => ["entregue", "desistencia", "desistencia_cliente", "cancelada"].includes(String(o.status || "").toLowerCase());
 
   function linhaTempo(o) {
     const at = passoDe(o.status), fim = String(o.status).toLowerCase() === "entregue";
     return '<ol class="pc-tl" aria-label="Andamento da ordem de serviço">' + PASSOS.map((p, i) => {
       const cl = i < at || fim ? "feito" : i === at ? "atual" : "";
-      return `<li class="${cl}"${cl === "atual" ? ' aria-current="step"' : ""}><span class="pt">${cl === "feito" ? "✓" : i + 1}</span>${esc(p.nome)}</li>`;
+      return `<li class="${cl}"${cl === "atual" ? ' aria-current="step"' : ""}><span class="pt">${cl === "feito" ? "✓" : i + 1}</span>${esc(nomePasso(o, i))}</li>`;
     }).join("") + "</ol>";
   }
   function itensFinanceiros(o) {
@@ -165,7 +178,11 @@
     const e = eqDe(id);
     return e ? [e.type, [e.brand, e.model].filter(Boolean).join(" ")].filter(Boolean).join(" · ") : "";
   };
-  const statusTexto = (o) => PASSOS[passoDe(o.status)].nome;
+  const statusTexto = (o) => {
+    const st = String(o.status || "").toLowerCase();
+    if (st === "aguardando_aprovacao" && respondida(o)) return "Resposta enviada";
+    return nomePasso(o, passoDe(o.status));
+  };
 
   function cartaoOS(o) {
     const fb = o.financial_breakdown || {};
