@@ -70,33 +70,44 @@
   }
 
   /* ---------------- Workflow da OS ---------------- */
+  /* Mesma ordem do "Fluxo operacional da OS" do MC Tech desktop */
   const PASSOS = [
     { nome: "Recebido", st: ["aberta", "recebido", "recebida"] },
-    { nome: "Em avaliação", st: ["em_analise", "em_avaliacao"] },
+    { nome: "Início de avaliação", st: ["em_analise", "em_avaliacao"] },
     { nome: "Aguardando aprovação", st: ["aguardando_aprovacao"] },
-    { nome: "Fila de manutenção", st: ["aprovada", "fila_manutencao", "aguardando_peca"] },
-    { nome: "Em manutenção", st: ["em_manutencao"] },
+    { nome: "Aguardando peça", st: ["aguardando_peca"], peca: true },
+    { nome: "Fila de manutenção", st: ["aprovada", "fila_manutencao"] },
+    { nome: "Em manutenção", st: ["em_manutencao", "em_execucao", "aguardando_pagamento"] },
     { nome: "Pronto para retirada", st: ["concluida", "pronto_retirada"] },
     { nome: "Entregue", st: ["entregue"] }
   ];
-  const passoDe = (st) => { const i = PASSOS.findIndex((p) => p.st.includes(String(st || "").toLowerCase())); return i < 0 ? 0 : i; };
+  /* A etapa "Aguardando peça" só aparece quando a OS tem peça encomendada */
+  const temPeca = (o) => {
+    if (String(o.status || "").toLowerCase() === "aguardando_peca") return true;
+    const itens = ((o.financial_breakdown || {}).items) || [];
+    return itens.some((i) => /aguardando pe[cç]a|previs[aã]o de chegada/i.test(String(i.description || "")));
+  };
+  const passosDe = (o) => PASSOS.filter((p) => !p.peca || temPeca(o));
+  const passoDe = (o) => {
+    const ps = passosDe(o), st = String(o.status || "").toLowerCase();
+    const i = ps.findIndex((p) => p.st.includes(st));
+    return i < 0 ? 0 : i;
+  };
   /* Cliente já decidiu todos os itens, mas a loja ainda não moveu a OS */
   const respondida = (o) => {
     const itens = ((o.financial_breakdown || {}).items) || [];
     return itens.length > 0 && !itens.some((i) => i.approval_status === "pending");
   };
-  /* Nome do passo: "Aguardando peça" ocupa o lugar da fila enquanto a peça não chega */
   const nomePasso = (o, i) => {
-    const st = String(o.status || "").toLowerCase();
-    if (PASSOS[i].nome === "Fila de manutenção" && st === "aguardando_peca") return "Aguardando peça";
-    if (PASSOS[i].nome === "Aguardando aprovação" && st === "aguardando_aprovacao" && respondida(o)) return "Aprovação respondida";
-    return PASSOS[i].nome;
+    const st = String(o.status || "").toLowerCase(), nome = passosDe(o)[i].nome;
+    if (nome === "Aguardando aprovação" && st === "aguardando_aprovacao" && respondida(o)) return "Aprovação respondida";
+    return nome;
   };
   const encerrada = (o) => ["entregue", "desistencia", "desistencia_cliente", "cancelada"].includes(String(o.status || "").toLowerCase());
 
   function linhaTempo(o) {
-    const at = passoDe(o.status), fim = String(o.status).toLowerCase() === "entregue";
-    return '<ol class="pc-tl" aria-label="Andamento da ordem de serviço">' + PASSOS.map((p, i) => {
+    const at = passoDe(o), fim = String(o.status).toLowerCase() === "entregue", ps = passosDe(o);
+    return `<ol class="pc-tl n${ps.length}" aria-label="Andamento da ordem de serviço">` + ps.map((p, i) => {
       const cl = i < at || fim ? "feito" : i === at ? "atual" : "";
       return `<li class="${cl}"${cl === "atual" ? ' aria-current="step"' : ""}><span class="pt">${cl === "feito" ? "✓" : i + 1}</span>${esc(nomePasso(o, i))}</li>`;
     }).join("") + "</ol>";
@@ -181,7 +192,7 @@
   const statusTexto = (o) => {
     const st = String(o.status || "").toLowerCase();
     if (st === "aguardando_aprovacao" && respondida(o)) return "Resposta enviada";
-    return nomePasso(o, passoDe(o.status));
+    return nomePasso(o, passoDe(o));
   };
 
   function cartaoOS(o) {
