@@ -171,3 +171,14 @@ summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-off
 .pc-pedido { background: #e3f6ea; border-radius: 10px; padding: 10px 14px; color: #17643a; }
 .pc-pedido b { font-size: 1.2rem; }
 .pc-lista { margin: 6px 0 8px 18px; padding: 0; font-size: .92rem; }
+
+.pc-oseq { margin: 16px 0 6px; padding: 16px 18px; border: 1px solid var(--mc-borda); border-radius: 14px; background: #fff; }
+.pc-oseq-top { display: flex; gap: 14px; align-items: center; }
+.pc-oseq-ic { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; background: var(--mc-azul-suave); color: var(--mc-azul-forte); font-size: 1.25rem; flex: none; }
+.pc-oseq-top small { display: block; color: var(--mc-texto); font-size: .8rem; }
+.pc-oseq-top b { font-size: 1.15rem; color: var(--mc-tinta); margin-right: 8px; }
+.pc-oseq dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 12px 0 0; font-size: .93rem; }
+.pc-oseq dt { color: var(--mc-texto); }
+.pc-oseq dd { margin: 0; font-weight: 600; color: var(--mc-tinta); overflow-wrap: anywhere; }
+.pc-spec2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 640px) { .pc-spec2 { grid-template-columns: 1fr; } }

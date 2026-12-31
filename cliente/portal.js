@@ -269,6 +269,7 @@
       + `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
       + (o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
       + (o.reported_issue ? `<div><small>Defeito relatado</small><b>${esc(o.reported_issue)}</b></div>` : "") + "</div>"
+      + equipOS(o)
       + (o.final_report ? `<p class="pc-laudo"><b>Laudo técnico:</b> ${esc(o.final_report)}</p>` : "")
       + itensFinanceiros(o)
       + `<div class="pc-total"><span>Aprovado até agora</span><b>${brl(fb.approved_total)}</b></div>`
@@ -404,6 +405,23 @@
     const props = Array.isArray(dados.proposals) ? dados.proposals.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))) : [];
     $("v-pr").innerHTML = props.length ? props.map(cartaoProposta).join("")
       : '<div class="pc-cartao"><p>Quando a loja montar uma proposta de venda pra você, como uma peça ou um computador novo, ela aparece aqui.</p></div>';
+  }
+
+  /* Equipamento vinculado à OS, como o MC Tech mostra na tela da OS (nunca a senha) */
+  function equipOS(o) {
+    const e = eqDe(o.equipment_id);
+    if (!e) return "";
+    const specs = especificacoes(e);
+    const nome = [e.brand, e.model].filter(Boolean).join(" ") || "Equipamento";
+    const tipo = String(e.type || "").toLowerCase();
+    const ic = /note|laptop/.test(tipo) ? "fa-laptop" : /monitor/.test(tipo) ? "fa-tv" : /impress/.test(tipo) ? "fa-print" : /celular|smart|tablet/.test(tipo) ? "fa-mobile-screen" : "fa-desktop";
+    const extra = [["Nº de série", e.serial_number], ["Acessórios", e.accessories]].filter(([, v]) => v);
+    return `<section class="pc-oseq" aria-label="Equipamento desta OS"><div class="pc-oseq-top"><span class="pc-oseq-ic" aria-hidden="true"><i class="fa-solid ${ic}"></i></span><div><small>Equipamento desta OS</small><b>${esc(nome)}</b>${e.type ? `<span class="pc-tag">${esc(e.type)}</span>` : ""}</div></div>`
+      + (extra.length ? `<dl>${extra.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "")
+      + (specs.length ? '<ul class="pc-spec pc-spec2" aria-label="Configuração">' + specs.map((x) =>
+          `<li><i class="fa-solid ${ICONE(x.k + " " + x.v)}" aria-hidden="true"></i><span>${x.k ? `<small>${esc(x.k)}</small>` : ""}${esc(x.v)}</span></li>`).join("") + "</ul>"
+        : "")
+      + "</section>";
   }
 
   function cartaoEquip(e, ordens) {
