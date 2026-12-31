@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: https://api.mcinformatica.net.br; connect-src https://api.mcinformatica.net.br; base-uri 'none'; form-action 'none'; object-src 'none'">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Área do cliente — MC Informática</title>
+    <meta name="theme-color" content="#0d2037">
+    <link rel="icon" type="image/jpeg" href="../img/logo.jpg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous">
+    <link rel="stylesheet" href="../style.css?v=20261211-moderno-2">
+    <link rel="stylesheet" href="../refinamento.css?v=20261211-moderno-2">
+    <link rel="stylesheet" href="../moderno.css?v=20261211-moderno-2">
+    <link rel="stylesheet" href="portal.css?v=2">
+</head>
+<body class="pagina-cliente">
+
+    <!-- Barra superior (igual ao site) -->
+    <div class="topbar">
+        <span><i class="fa-solid fa-location-dot"></i> Brodowski/SP &mdash; Rua General Carneiro, 1641</span>
+        <span><i class="fa-brands fa-whatsapp"></i> (16) 99619-8688</span>
+    </div>
+
+    <!-- Cabeçalho (igual ao site) -->
+    <header class="header" id="header">
+        <a class="brand" href="../index.html">
+            <span class="brand-badge"><img src="../img/logo.jpg" alt="Logo MC Informática"></span>
+            <span class="brand-name"><strong>MC</strong> INFORMÁTICA</span>
+        </a>
+        <nav class="nav" id="nav">
+            <a href="../index.html">Início</a>
+            <a href="../produtos.html">Produtos</a>
+            <a href="../comparar.html">Comparar</a>
+            <a href="../index.html#servicos">Assistência Técnica</a>
+            <a href="./" aria-current="page" class="ativo">Área do cliente</a>
+            <a href="../index.html#contato">Contato</a>
+        </nav>
+        <div class="header-actions">
+            <button class="btn btn-secundario btn-sair hide" id="sair" type="button"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Sair</button>
+            <a href="#" class="btn btn-whatsapp btn-header-whats link-whats" data-whats="Olá! Vim pela Área do cliente do site.">
+                <i class="fa-brands fa-whatsapp"></i> WhatsApp
+            </a>
+            <button class="menu-toggle" id="menu-toggle" aria-label="Abrir menu" type="button">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Entrada -->
+    <main id="telaEntrada" class="pc-entrada">
+        <section class="pc-intro">
+            <p class="hero-tag"><span class="status-ponto" aria-hidden="true"></span> Área do cliente</p>
+            <h1>Seu equipamento, <span>passo a passo.</span></h1>
+            <p class="pc-intro-texto">Acompanhe a ordem de serviço, aprove orçamentos e consulte o histórico e a configuração de cada computador que passou pela nossa bancada.</p>
+            <ul class="pc-beneficios">
+                <li><i class="fa-solid fa-list-check" aria-hidden="true"></i> Andamento da OS em tempo real</li>
+                <li><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Aprovação do orçamento pelo site</li>
+                <li><i class="fa-solid fa-microchip" aria-hidden="true"></i> Configuração dos seus equipamentos</li>
+                <li><i class="fa-solid fa-receipt" aria-hidden="true"></i> Histórico de serviços e valores pagos</li>
+            </ul>
+        </section>
+
+        <section class="pc-cartao pc-form">
+            <div id="fLogin">
+                <h2>Entrar</h2>
+                <p class="pc-sub">Use o celular do seu cadastro na loja.</p>
+                <form id="formLogin" novalidate>
+                    <label for="celLogin">Celular com DDD</label>
+                    <input id="celLogin" inputmode="tel" autocomplete="tel" placeholder="(16) 99999-0000">
+                    <label for="senhaLogin">Senha</label>
+                    <input id="senhaLogin" type="password" autocomplete="current-password">
+                    <p class="pc-erro" id="erroLogin" role="alert"></p>
+                    <button class="btn btn-primario pc-largo" type="submit">Entrar <i class="fa-solid fa-arrow-right" aria-hidden="true"></i></button>
+                </form>
+                <button class="pc-link" id="irPrimeiro" type="button">Primeiro acesso? Crie sua senha</button>
+                <button class="pc-link" id="irEsqueci" type="button">Esqueci minha senha</button>
+                <p class="pc-aviso hide" id="avisoEsqueci">Por segurança, a troca de senha é feita direto com a loja. Fale com a gente pelo WhatsApp (16) 99619-8688 ou no balcão.</p>
+            </div>
+
+            <div id="fPrimeiro" class="hide">
+                <div class="pc-passos" aria-hidden="true"><i id="p1" class="on"></i><i id="p2"></i><i id="p3"></i></div>
+                <div id="etapa1">
+                    <h2>Primeiro acesso</h2>
+                    <p class="pc-sub">Informe o celular cadastrado na loja. Vamos mandar um código pelo WhatsApp.</p>
+                    <form id="formCel" novalidate>
+                        <label for="celPrimeiro">Celular com DDD</label>
+                        <input id="celPrimeiro" inputmode="tel" autocomplete="tel" placeholder="(16) 99999-0000">
+                        <p class="pc-erro" id="erroCel" role="alert"></p>
+                        <button class="btn btn-primario pc-largo" type="submit">Receber código</button>
+                    </form>
+                </div>
+                <div id="etapa2" class="hide">
+                    <h2>Digite o código</h2>
+                    <p class="pc-sub" id="txtEnviado">Mandamos um código de 6 dígitos pelo WhatsApp. Ele vale por 10 minutos.</p>
+                    <form id="formCod" novalidate>
+                        <label for="codigo">Código</label>
+                        <input id="codigo" class="pc-codigo" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+                        <p class="pc-erro" id="erroCod" role="alert"></p>
+                        <button class="btn btn-primario pc-largo" type="submit">Confirmar</button>
+                    </form>
+                </div>
+                <div id="etapa3" class="hide">
+                    <h2>Crie sua senha</h2>
+                    <p class="pc-sub">Use pelo menos 8 caracteres.</p>
+                    <form id="formSenha" novalidate>
+                        <label for="senha1">Nova senha</label>
+                        <input id="senha1" type="password" autocomplete="new-password">
+                        <label for="senha2">Repita a senha</label>
+                        <input id="senha2" type="password" autocomplete="new-password">
+                        <p class="pc-erro" id="erroSenha" role="alert"></p>
+                        <button class="btn btn-primario pc-largo" type="submit">Criar senha e entrar</button>
+                    </form>
+                </div>
+                <button class="pc-link" id="voltar" type="button">Voltar para Entrar</button>
+            </div>
+        </section>
+    </main>
+
+    <!-- Painel -->
+    <main id="telaPainel" class="pc-painel hide">
+        <div class="pc-ola">
+            <div><h1 id="olaNome">Olá</h1><p id="olaSub"></p></div>
+        </div>
+        <nav class="pc-abas" role="tablist" aria-label="Seções da área do cliente">
+            <button role="tab" id="t-os" aria-controls="v-os" aria-selected="true" type="button"><i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i> Minhas OS</button>
+            <button role="tab" id="t-eq" aria-controls="v-eq" aria-selected="false" type="button"><i class="fa-solid fa-desktop" aria-hidden="true"></i> Equipamentos</button>
+            <button role="tab" id="t-hi" aria-controls="v-hi" aria-selected="false" type="button"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Histórico</button>
+        </nav>
+        <section id="v-os" role="tabpanel" aria-labelledby="t-os"><p class="pc-carreg">Carregando suas ordens de serviço…</p></section>
+        <section id="v-eq" role="tabpanel" aria-labelledby="t-eq" class="hide"></section>
+        <section id="v-hi" role="tabpanel" aria-labelledby="t-hi" class="hide"></section>
+    </main>
+
+    <!-- Rodapé (igual ao site) -->
+    <footer class="rodape" id="contato">
+        <div class="rodape-colunas">
+            <div class="rodape-coluna">
+                <img src="../img/logo.jpg" alt="MC Informática" class="rodape-logo">
+                <p>Loja de Informática &bull; Assistência Técnica &bull; Novos e Usados</p>
+            </div>
+            <div class="rodape-coluna">
+                <h4>Contato</h4>
+                <p><i class="fa-brands fa-whatsapp"></i> <a href="#" class="link-whats" data-whats="Olá! Vim pela Área do cliente do site.">(16) 99619-8688</a></p>
+                <p><i class="fa-solid fa-envelope"></i> <a href="mailto:mcinfo.brodowski@gmail.com">mcinfo.brodowski@gmail.com</a></p>
+            </div>
+            <div class="rodape-coluna">
+                <h4>Onde estamos</h4>
+                <p><i class="fa-solid fa-location-dot"></i> Rua General Carneiro, 1641<br><span class="recuo">Centro &bull; Brodowski/SP</span></p>
+            </div>
+            <div class="rodape-coluna">
+                <h4>Horário de atendimento</h4>
+                <p>Segunda a sexta: 9h às 18h</p>
+                <p>Sábado: 9h às 13h</p>
+            </div>
+        </div>
+        <p class="rodape-copy">© 2026 MC Informática. Todos os direitos reservados. <span aria-hidden="true">·</span> <a href="../politica-de-privacidade.html">Política de Privacidade</a></p>
+    </footer>
+
+    <script src="config.js?v=2"></script>
+    <script src="portal.js?v=2"></script>
+</body>
+</html>

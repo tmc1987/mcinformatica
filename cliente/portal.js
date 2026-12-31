@@ -1,0 +1,340 @@
+/* =====================================================================
+   Área do cliente MC Informática
+   Consome a Edge Function customer-api do MC Tech (Supabase próprio em
+   api.mcinformatica.net.br). O portal só lê o que a API entrega para o
+   cliente logado; valores de custo não existem nas respostas e o banco
+   bloqueia o cliente de ler cost_price direto (correção de 31/12/2026).
+   Tudo que vem da API é tratado como texto (esc/textContent), nunca HTML.
+   ===================================================================== */
+(() => {
+  "use strict";
+  const CFG = window.MC_PORTAL || {};
+  const API = String(CFG.API_URL || "").replace(/\/+$/, "");
+  const FN = API + "/functions/v1/customer-api";
+  const WA = "https://wa.me/" + (CFG.WHATSAPP_LOJA || "5516996198688") + "?text=";
+  const SESSAO = "mc_portal_sessao";
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const brl = (v) => num(v).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  const dig = (s) => String(s ?? "").replace(/\D/g, "");
+  const dataBR = (s) => {
+    if (!s) return "";
+    const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s);
+  };
+
+  // Mesma regra da customer-api (normalizePhoneDigits + buildPhoneLoginEmail)
+  const loginDigits = (v) => { const d = dig(v); return d.startsWith("55") && d.length > 11 ? d.slice(2) : d; };
+  const loginEmail = (v) => `cliente.${loginDigits(v)}@login.infotech.local`;
+
+  /* ---------------- Sessão ---------------- */
+  const lerSessao = () => { try { return JSON.parse(sessionStorage.getItem(SESSAO) || "null"); } catch { return null; } };
+  const salvarSessao = (s) => {
+    if (!s || !s.access_token) return;
+    const sess = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || Math.floor(Date.now() / 1000) + num(s.expires_in || 3600) };
+    try { sessionStorage.setItem(SESSAO, JSON.stringify(sess)); } catch { /* sem storage: sessão só em memória */ }
+    memoria = sess;
+  };
+  let memoria = lerSessao();
+  const limparSessao = () => { memoria = null; try { sessionStorage.removeItem(SESSAO); } catch { /* ok */ } };
+
+  async function authFetch(caminho, corpo) {
+    const r = await fetch(API + "/auth/v1/token?grant_type=" + caminho, {
+      method: "POST",
+      headers: { apikey: CFG.ANON_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(corpo)
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error_description || j.msg || "Falha de autenticação"), { status: r.status });
+    return j;
+  }
+  async function tokenValido() {
+    if (!memoria) return null;
+    if (memoria.expires_at - 60 > Date.now() / 1000) return memoria.access_token;
+    try { salvarSessao(await authFetch("refresh_token", { refresh_token: memoria.refresh_token })); return memoria.access_token; }
+    catch { limparSessao(); return null; }
+  }
+  async function api(rota, opcoes = {}) {
+    const token = opcoes.publico ? null : await tokenValido();
+    if (!opcoes.publico && !token) throw Object.assign(new Error("Sessão expirada"), { status: 401 });
+    const r = await fetch(FN + rota, {
+      method: opcoes.metodo || "GET",
+      headers: Object.assign({ apikey: CFG.ANON_KEY, "Content-Type": "application/json" }, token ? { Authorization: "Bearer " + token } : {}),
+      body: opcoes.corpo ? JSON.stringify(opcoes.corpo) : undefined
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || j.message || "Erro " + r.status), { status: r.status });
+    return j;
+  }
+
+  /* ---------------- Workflow da OS ---------------- */
+  const PASSOS = [
+    { nome: "Recebido", st: ["aberta", "recebido", "recebida"] },
+    { nome: "Em avaliação", st: ["em_analise", "em_avaliacao"] },
+    { nome: "Aguardando aprovação", st: ["aguardando_aprovacao"] },
+    { nome: "Em manutenção", st: ["aprovada", "em_manutencao", "fila_manutencao", "aguardando_peca"] },
+    { nome: "Pronto para retirada", st: ["concluida", "pronto_retirada"] },
+    { nome: "Entregue", st: ["entregue"] }
+  ];
+  const passoDe = (st) => { const i = PASSOS.findIndex((p) => p.st.includes(String(st || "").toLowerCase())); return i < 0 ? 0 : i; };
+  const encerrada = (o) => ["entregue", "desistencia", "desistencia_cliente", "cancelada"].includes(String(o.status || "").toLowerCase());
+
+  function linhaTempo(o) {
+    const at = passoDe(o.status), fim = String(o.status).toLowerCase() === "entregue";
+    return '<ol class="pc-tl" aria-label="Andamento da ordem de serviço">' + PASSOS.map((p, i) => {
+      const cl = i < at || fim ? "feito" : i === at ? "atual" : "";
+      return `<li class="${cl}"${cl === "atual" ? ' aria-current="step"' : ""}><span class="pt">${cl === "feito" ? "✓" : i + 1}</span>${esc(p.nome)}</li>`;
+    }).join("") + "</ol>";
+  }
+  function itensFinanceiros(o) {
+    const fb = o.financial_breakdown || {};
+    const itens = Array.isArray(fb.items) ? fb.items : [];
+    if (!itens.length) return "";
+    return '<div class="pc-itens">' + itens.map((i) => {
+      const pend = i.approval_status === "pending";
+      const hid = esc(i.history_id || i.id);
+      const botoes = pend
+        ? `<div class="pc-acoes"><button class="pc-bt ok" type="button" data-decidir="approved" data-os="${esc(o.id)}" data-item="${hid}">Aprovar</button><button class="pc-bt" type="button" data-decidir="rejected" data-os="${esc(o.id)}" data-item="${hid}">Recusar</button></div>`
+        : "";
+      return `<div class="pc-item"><p>${esc(i.description)}<br><small>${esc(i.approval_status_label || "")}</small></p><p class="v">${brl(i.value)}</p>${botoes}</div>`;
+    }).join("") + "</div>";
+  }
+
+  /* Aprovação de orçamento (POST /customer/service-orders/<id>/approval) */
+  function pedirConfirmacao(os, item, decisao) {
+    const o = (dados.serviceOrders || []).find((x) => x.id === os);
+    const it = o && ((o.financial_breakdown || {}).items || []).find((x) => (x.history_id || x.id) === item);
+    if (!it) return;
+    const alvo = $("conf-" + os);
+    const verbo = decisao === "approved" ? "Aprovar" : "Recusar";
+    alvo.innerHTML = `<div class="pc-aviso" role="alertdialog" aria-labelledby="ct-${esc(os)}"><p id="ct-${esc(os)}"><b>${verbo} este serviço?</b><br>${esc(it.description)} · ${brl(it.value)}</p>`
+      + `<div class="pc-acoes"><button class="pc-bt ok" type="button" data-confirmar="${esc(decisao)}" data-os="${esc(os)}" data-item="${esc(item)}">Sim, ${verbo.toLowerCase()}</button><button class="pc-bt" type="button" data-cancelar="${esc(os)}">Voltar</button></div></div>`;
+    alvo.querySelector("[data-confirmar]").focus();
+  }
+  async function enviarDecisao(os, item, decisao, botao) {
+    botao.disabled = true;
+    const alvo = $("conf-" + os);
+    try {
+      await api("/customer/service-orders/" + encodeURIComponent(os) + "/approval", { metodo: "POST", corpo: { decision: decisao, historyIds: [item] } });
+      dados = await api("/customer/home"); render();
+      const novo = $("conf-" + os);
+      if (novo) novo.innerHTML = `<p class="pc-aviso" role="status">${decisao === "approved" ? "Serviço aprovado. A loja já foi avisada." : "Serviço recusado. A loja já foi avisada."}</p>`;
+    } catch (e) {
+      tratarErro(e); botao.disabled = false;
+      if (alvo) alvo.insertAdjacentHTML("beforeend", `<p class="pc-erro" role="alert">${esc(e.message || "Não foi possível registrar agora.")}</p>`);
+    }
+  }
+
+  /* ---------------- Configuração do equipamento ----------------
+     equipment.config é texto livre. Ex.: "Ryzen 5 5600 - 32GB RAM DDR4 (8x4) - RTX 5060"
+     ou "Equipamento: … Processador: … Placa-mãe: … Memória: …". */
+  const ROTULOS = ["Equipamento", "Processador", "CPU", "Placa-mãe", "Placa mãe", "Placa de vídeo", "Placa de video", "GPU", "Vídeo", "Video", "BIOS", "Memória", "Memoria", "RAM", "Armazenamento", "SSD", "HD", "Fonte", "Gabinete", "Sistema", "Windows", "Monitor", "Rede", "Wi-Fi"];
+  const ICONE = (t) => {
+    const s = t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    if (/processador|cpu|ryzen|intel|core i\d|xeon|athlon|pentium|celeron/.test(s)) return "fa-microchip";
+    if (/placa de video|gpu|rtx|gtx|radeon|rx ?\d|arc|geforce|video/.test(s)) return "fa-display";
+    if (/memoria|ram|ddr/.test(s)) return "fa-memory";
+    if (/ssd|hd\b|nvme|armazenamento|tb\b|m\.2/.test(s)) return "fa-hard-drive";
+    if (/fonte|watts?|\d+ ?w\b|80 plus/.test(s)) return "fa-plug";
+    if (/placa-mae|placa mae|chipset|b\d{3}|a\d{3}|h\d{3}|x\d{3}|z\d{3}/.test(s)) return "fa-server";
+    if (/windows|linux|sistema|bios/.test(s)) return "fa-gear";
+    return "fa-circle-check";
+  };
+  function lerConfig(txt) {
+    const t = String(txt || "").replace(/\r/g, "").trim();
+    if (!t) return [];
+    const re = new RegExp("(" + ROTULOS.map((r) => r.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|") + ")\\s*:", "gi");
+    const marcas = [...t.matchAll(re)];
+    if (marcas.length >= 2) {
+      return marcas.map((m, i) => {
+        const ini = m.index + m[0].length, fim = i + 1 < marcas.length ? marcas[i + 1].index : t.length;
+        return { k: m[1], v: t.slice(ini, fim).replace(/^[\s|;,\-]+|[\s|;,\-]+$/g, "") };
+      }).filter((x) => x.v);
+    }
+    return t.split(/\n|\s\|\s|\|| - |;/).map((x) => x.trim()).filter(Boolean).map((v) => ({ k: "", v }));
+  }
+  // Nunca mostrar nome de máquina (DESKTOP-XXXX) como especificação.
+  const especificacoes = (e) => lerConfig(e.config).filter((x) => !/^(desktop|laptop|notebook)-[a-z0-9]+$/i.test(x.v));
+
+  /* ---------------- Telas ---------------- */
+  let dados = null;
+  const eqDe = (id) => (dados.equipment || []).find((x) => x.id === id);
+  const eqNome = (id) => {
+    const e = eqDe(id);
+    return e ? [e.type, [e.brand, e.model].filter(Boolean).join(" ")].filter(Boolean).join(" · ") : "";
+  };
+  const statusTexto = (o) => PASSOS[passoDe(o.status)].nome;
+
+  function cartaoOS(o) {
+    const fb = o.financial_breakdown || {};
+    const pend = num(fb.pending_total) > 0;
+    const tag = pend ? '<span class="pc-tag warn"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Precisa da sua aprovação</span>' : `<span class="pc-tag">${esc(statusTexto(o))}</span>`;
+    const msg = encodeURIComponent(`Olá! Sobre a ${o.number || "minha OS"}: `);
+    return `<article class="pc-cartao pc-os"><div class="pc-oshead"><div><h2>${esc(o.number)}</h2><p class="pc-mute">${esc(eqNome(o.equipment_id))}</p></div>${tag}</div>`
+      + linhaTempo(o)
+      + `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
+      + (o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
+      + (o.reported_issue ? `<div><small>Defeito relatado</small><b>${esc(o.reported_issue)}</b></div>` : "") + "</div>"
+      + (o.final_report ? `<p class="pc-laudo"><b>Laudo técnico:</b> ${esc(o.final_report)}</p>` : "")
+      + itensFinanceiros(o)
+      + `<div class="pc-total"><span>Aprovado até agora</span><b>${brl(fb.approved_total)}</b></div>`
+      + (pend ? `<p class="pc-aviso">Falta decidir ${brl(fb.pending_total)} em serviços. Aprove ou recuse cada item acima.</p>` : "")
+      + `<div id="conf-${esc(o.id)}"></div>`
+      + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta OS</a>`
+      + `<button class="pc-bt" type="button" data-anexos="${esc(o.id)}"><i class="fa-solid fa-images" aria-hidden="true"></i> Fotos e documentos</button></div><div class="pc-anexos" id="anx-${esc(o.id)}"></div></article>`;
+  }
+
+  function cartaoEquip(e, ordens) {
+    const n = ordens.filter((o) => o.equipment_id === e.id).length;
+    const specs = especificacoes(e);
+    const extra = [["Nº de série", e.serial_number], ["Acessórios", e.accessories]].filter(([, v]) => v);
+    return `<article class="pc-cartao pc-eq"><span class="pc-tag">${esc(e.type || "Equipamento")}</span>`
+      + `<h3>${esc([e.brand, e.model].filter(Boolean).join(" ") || "Equipamento")}</h3>`
+      + `<span class="pc-mute">${n} ${n === 1 ? "atendimento" : "atendimentos"}</span>`
+      + (specs.length ? '<ul class="pc-spec" aria-label="Configuração">' + specs.map((s) =>
+          `<li><i class="fa-solid ${ICONE(s.k + " " + s.v)}" aria-hidden="true"></i><span>${s.k ? `<small>${esc(s.k)}</small>` : ""}${esc(s.v)}</span></li>`).join("") + "</ul>"
+        : '<p class="pc-mute">Configuração ainda não registrada.</p>')
+      + (extra.length ? `<dl>${extra.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : "")
+      + "</article>";
+  }
+
+  function render() {
+    const c = (dados.viewer && dados.viewer.client) || {};
+    $("olaNome").textContent = "Olá, " + (String(c.name || "").split(" ")[0] || "cliente");
+    $("olaSub").textContent = c.city ? `${c.city}${c.state ? "/" + c.state : ""}` : "";
+    const ordens = Array.isArray(dados.serviceOrders) ? dados.serviceOrders : [];
+    const ativas = ordens.filter((o) => !encerrada(o));
+    $("v-os").innerHTML = ativas.length ? ativas.map(cartaoOS).join("")
+      : '<div class="pc-cartao"><h2>Nenhuma OS em andamento</h2><p class="pc-mute">Quando seu equipamento der entrada na loja, ele aparece aqui.</p></div>';
+
+    const eqs = Array.isArray(dados.equipment) ? dados.equipment : [];
+    $("v-eq").innerHTML = eqs.length ? '<div class="pc-grade">' + eqs.map((e) => cartaoEquip(e, ordens)).join("") + "</div>"
+      : '<div class="pc-cartao"><p>Nenhum equipamento cadastrado ainda.</p></div>';
+
+    const feitas = ordens.filter(encerrada);
+    const vendas = Array.isArray(dados.sales) ? dados.sales : [];
+    const valorOS = (o) => num(o.final_value || (o.financial_breakdown || {}).approved_total);
+    const total = feitas.reduce((a, o) => a + valorOS(o), 0) + vendas.reduce((a, s) => a + num(s.total), 0);
+    const linhas = [
+      ...feitas.map((o) => ({ os: true, dt: o.delivery_date || o.completion_date || o.entry_date, t: `${o.number} · ${eqNome(o.equipment_id)}`, s: `${o.delivery_date ? "Entregue em " + dataBR(o.delivery_date) : "Encerrada"}${o.payment_method ? " · " + o.payment_method : ""}`, v: valorOS(o), d: o.final_report })),
+      ...vendas.map((s) => ({ os: false, dt: s.date, t: (s.items || []).map((i) => i.description).filter(Boolean).join(", ") || "Compra na loja", s: `Compra em ${dataBR(s.date)}${s.payment_method ? " · " + s.payment_method : ""}`, v: num(s.total) }))
+    ].sort((a, b) => String(b.dt || "").localeCompare(String(a.dt || "")));
+    $("v-hi").innerHTML = `<div class="pc-resumo"><div class="pc-cartao"><b>${feitas.length}</b><span>serviços concluídos</span></div><div class="pc-cartao"><b>${brl(total)}</b><span>total pago em serviços e compras</span></div><div class="pc-cartao"><b>${eqs.length}</b><span>equipamentos cadastrados</span></div></div>`
+      + (linhas.length ? '<div class="pc-cartao"><ul class="pc-hist">' + linhas.map((l) =>
+        `<li><span class="ic" aria-hidden="true"><i class="fa-solid ${l.os ? "fa-screwdriver-wrench" : "fa-bag-shopping"}"></i></span><div><p>${esc(l.t)}</p><small>${esc(l.s)}${l.d ? "<br>" + esc(l.d) : ""}</small></div><span class="v">${brl(l.v)}</span></li>`).join("") + "</ul></div>"
+        : '<div class="pc-cartao"><p>Seu histórico aparece aqui depois do primeiro atendimento.</p></div>');
+  }
+
+  async function carregarAnexos(id) {
+    const alvo = $("anx-" + id);
+    if (!alvo) return;
+    alvo.textContent = "Carregando…";
+    try {
+      const j = await api("/customer/service-orders/" + encodeURIComponent(id) + "/attachments");
+      const lista = (j.attachments || []).filter((a) => /^https:\/\//.test(String(a.url || "")));
+      alvo.innerHTML = lista.length ? lista.map((a) => `<a class="pc-bt" href="${esc(a.url)}" target="_blank" rel="noopener"><i class="fa-solid fa-file" aria-hidden="true"></i> ${esc(a.caption || a.original_name || "Arquivo")}</a>`).join("") : "Nenhum arquivo nesta OS.";
+    } catch (e) { tratarErro(e); alvo.textContent = "Não foi possível carregar os arquivos agora."; }
+  }
+
+  async function abrirPainel() {
+    $("telaEntrada").classList.add("hide"); $("telaPainel").classList.remove("hide"); $("sair").classList.remove("hide");
+    $("v-os").innerHTML = '<p class="pc-carreg">Carregando suas ordens de serviço…</p>';
+    try { dados = await api("/customer/home"); render(); }
+    catch (e) { tratarErro(e); $("v-os").innerHTML = '<div class="pc-cartao"><p>Não foi possível carregar seus dados agora. Tente de novo em instantes.</p></div>'; }
+    window.scrollTo(0, 0);
+  }
+  function tratarErro(e) { if (e && (e.status === 401 || e.status === 403)) sair(); }
+  function sair() {
+    limparSessao(); dados = null;
+    $("telaPainel").classList.add("hide"); $("telaEntrada").classList.remove("hide"); $("sair").classList.add("hide");
+    $("fPrimeiro").classList.add("hide"); $("fLogin").classList.remove("hide"); $("senhaLogin").value = "";
+  }
+  function aba(id) {
+    ["os", "eq", "hi"].forEach((k) => { const on = k === id; $("t-" + k).setAttribute("aria-selected", String(on)); $("v-" + k).classList.toggle("hide", !on); });
+  }
+
+  /* ---------------- Eventos ---------------- */
+  ["os", "eq", "hi"].forEach((k) => $("t-" + k).addEventListener("click", () => aba(k)));
+  document.querySelector(".pc-abas").addEventListener("keydown", (e) => {
+    const ks = ["os", "eq", "hi"], cur = ks.findIndex((k) => $("t-" + k).getAttribute("aria-selected") === "true");
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = (cur + (e.key === "ArrowRight" ? 1 : 2)) % 3; aba(ks[n]); $("t-" + ks[n]).focus(); }
+  });
+  $("v-os").addEventListener("click", (e) => {
+    const anx = e.target.closest("[data-anexos]");
+    if (anx) return carregarAnexos(anx.getAttribute("data-anexos"));
+    const dec = e.target.closest("[data-decidir]");
+    if (dec) return pedirConfirmacao(dec.dataset.os, dec.dataset.item, dec.dataset.decidir);
+    const conf = e.target.closest("[data-confirmar]");
+    if (conf) return enviarDecisao(conf.dataset.os, conf.dataset.item, conf.dataset.confirmar, conf);
+    const canc = e.target.closest("[data-cancelar]");
+    if (canc) { const a = $("conf-" + canc.dataset.cancelar); if (a) a.innerHTML = ""; }
+  });
+  $("sair").addEventListener("click", sair);
+
+  // Comportamentos do site (cabeçalho, menu e links de WhatsApp)
+  const header = $("header");
+  const marcar = () => header && header.classList.toggle("is-scrolled", window.scrollY > 8);
+  addEventListener("scroll", marcar, { passive: true }); marcar();
+  const nav = $("nav");
+  $("menu-toggle").addEventListener("click", () => nav.classList.toggle("aberto"));
+  document.querySelectorAll(".link-whats").forEach((a) => {
+    a.href = WA + encodeURIComponent(a.getAttribute("data-whats") || "Olá!");
+    a.target = "_blank"; a.rel = "noopener";
+  });
+
+  $("formLogin").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const cel = $("celLogin").value, senha = $("senhaLogin").value;
+    if (loginDigits(cel).length < 10) { $("erroLogin").textContent = "Informe o celular com DDD."; return; }
+    $("erroLogin").textContent = "";
+    try { salvarSessao(await authFetch("password", { email: loginEmail(cel), password: senha })); $("senhaLogin").value = ""; abrirPainel(); }
+    catch { $("erroLogin").textContent = "Celular ou senha não conferem. Se for seu primeiro acesso, crie sua senha abaixo."; }
+  });
+  $("irEsqueci").addEventListener("click", () => $("avisoEsqueci").classList.toggle("hide"));
+  $("irPrimeiro").addEventListener("click", () => { $("fLogin").classList.add("hide"); $("fPrimeiro").classList.remove("hide"); etapa(1); $("celPrimeiro").focus(); });
+  $("voltar").addEventListener("click", () => { $("fPrimeiro").classList.add("hide"); $("fLogin").classList.remove("hide"); });
+  function etapa(n) { [1, 2, 3].forEach((i) => { $("etapa" + i).classList.toggle("hide", i !== n); $("p" + i).classList.toggle("on", i <= n); }); }
+
+  let celPrimeiro = "", codigoOk = "";
+  $("formCel").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const d = loginDigits($("celPrimeiro").value);
+    if (d.length < 10) { $("erroCel").textContent = "Informe o celular com DDD."; return; }
+    $("erroCel").textContent = "";
+    try {
+      await api("/customer/first-access/request-code", { publico: true, metodo: "POST", corpo: { login: d } });
+      celPrimeiro = d;
+      $("txtEnviado").textContent = `Se o número terminado em ${d.slice(-4)} estiver cadastrado, você recebe um código de 6 dígitos pelo WhatsApp. Ele vale por 10 minutos.`;
+      etapa(2); $("codigo").focus();
+    } catch (err) {
+      $("erroCel").textContent = err.status === 503 ? "O primeiro acesso pelo site ainda não está liberado. Fale com a loja pelo WhatsApp." : (err.message || "Não foi possível enviar o código agora.");
+    }
+  });
+  $("formCod").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const c = dig($("codigo").value);
+    if (c.length !== 6) { $("erroCod").textContent = "O código tem 6 dígitos."; return; }
+    codigoOk = c; $("erroCod").textContent = ""; etapa(3); $("senha1").focus();
+  });
+  $("formSenha").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const a = $("senha1").value, b = $("senha2").value;
+    if (a.length < 8) { $("erroSenha").textContent = "A senha precisa ter pelo menos 8 caracteres."; return; }
+    if (a !== b) { $("erroSenha").textContent = "As duas senhas não são iguais."; return; }
+    $("erroSenha").textContent = "";
+    try {
+      const j = await api("/customer/first-access", { publico: true, metodo: "POST", corpo: { login: celPrimeiro, code: codigoOk, password: a } });
+      const s = j.session || j;
+      if (s && s.access_token) salvarSessao(s); else salvarSessao(await authFetch("password", { email: loginEmail(celPrimeiro), password: a }));
+      $("senha1").value = ""; $("senha2").value = ""; abrirPainel();
+    } catch (err) {
+      if (err.status === 401) { etapa(2); $("erroCod").textContent = err.message || "Código inválido ou expirado."; }
+      else $("erroSenha").textContent = err.message || "Não foi possível criar sua senha agora.";
+    }
+  });
+
+  if (!CFG.ANON_KEY) { $("erroLogin").textContent = "Portal em configuração."; }
+  else if (memoria) abrirPainel();
+})();
