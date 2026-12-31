@@ -290,8 +290,7 @@
      total no cartão = valor / (1 - taxa), parcela = total / n, cada um arredondado. Pix sem acréscimo. */
   const TAXAS_CARTAO = { 1: 3.15, 2: 5.39, 3: 6.12, 4: 6.85, 5: 7.57, 6: 8.28, 7: 8.99, 8: 9.69, 9: 10.38, 10: 11.06, 11: 11.74, 12: 12.4 };
   const arred = (v) => Math.round(v * 100) / 100;
-  function formasPagamento(p, itens) {
-    const base = num(p.total) > 0 ? num(p.total) : itens.reduce((a, i) => a + num(i.quantity) * num(i.unit_price), 0);
+  function formasPagamento(base) {
     if (!(base > 0)) return "";
     const linhas = Object.keys(TAXAS_CARTAO).map(Number).map((n) => {
       const total = base / (1 - TAXAS_CARTAO[n] / 100);
@@ -303,21 +302,98 @@
       + `<p class="pc-mute pc-nota">Valores para cartão de crédito, bandeiras Visa e Mastercard.</p></div>`;
   }
 
+  /* Cada item da proposta é independente: o cliente pode tirar ou recolocar itens
+     antes de aprovar, e a loja recebe só o que ele aprovou. A decisão só aparece
+     quando MC_PORTAL.PROPOSTA_DECISAO estiver ligado (precisa da rota no servidor). */
+  const DECIDE_PROPOSTA = !!CFG.PROPOSTA_DECISAO;
+  const forasProp = {};            // id da proposta -> Set de itens que o cliente tirou
+  const modoProp = {};             // id da proposta -> "completa" | "escolher"
+  const valorItem = (i) => num(i.total ?? num(i.quantity) * num(i.unit_price));
+  function totaisProposta(p, itens) {
+    const fora = forasProp[p.id] || new Set();
+    const cheio = itens.reduce((a, i) => a + valorItem(i), 0);
+    const base = num(p.total) > 0 ? num(p.total) : cheio;
+    const escolhidos = itens.filter((i) => !fora.has(i.id) && i.approval_status !== "rejected");
+    const parcial = escolhidos.reduce((a, i) => a + valorItem(i), 0);
+    /* Desconto da proposta é repartido na proporção dos itens escolhidos */
+    const pedido = cheio > 0 ? arred(base * parcial / cheio) : 0;
+    return { base, pedido, escolhidos, fora };
+  }
   function cartaoProposta(p) {
     const st = String(p.status || "").toLowerCase(), ate = validadeAte(p);
     const vencida = st === "pendente" && ate && ate < new Date().toISOString().slice(0, 10);
-    const [rot, tom] = vencida ? ["Vencida", ""] : (STATUS_PROP[st] || [p.status || "Proposta", ""]);
     const itens = Array.isArray(p.items) ? p.items : [];
+    const [rot, tom] = vencida ? ["Vencida", ""] : st === "aprovada" && itens.some((i) => i.approval_status === "rejected") ? ["Aprovada em parte", "ok"] : (STATUS_PROP[st] || [p.status || "Proposta", ""]);
+    const aberta = st === "pendente" && !vencida;
+    const decide = DECIDE_PROPOSTA && aberta && itens.length > 0;
+    const modo = decide && itens.length > 1 ? (modoProp[p.id] || "completa") : "completa";
+    const t = totaisProposta(p, itens);
+    const recusouParte = itens.some((i) => i.approval_status === "rejected") && itens.some((i) => i.approval_status === "approved");
+    const mudou = (modo === "escolher" && t.fora.size > 0) || recusouParte;
     const msg = encodeURIComponent(`Olá! Sobre a proposta ${p.number || ""}: `);
     const info = [["Data", dataBR(p.date)], ["Válida até", ate ? dataBR(ate) : ""], ["Prazo de entrega", p.delivery_time], ["Garantia", p.warranty], ["Envio", p.shipping_method]].filter(([, v]) => v);
-    return `<details class="pc-cartao pc-os"${st === "pendente" && !vencida ? " open" : ""}><summary class="pc-oshead"><div><h2>Proposta ${esc(p.number || "")}</h2><p class="pc-mute">${esc(dataBR(p.date))}</p></div><span class="pc-osdir"><span class="pc-tag ${tom}">${esc(rot)}</span><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
+    const pid = esc(p.id);
+
+    const linhaItem = (i) => {
+      const iid = esc(i.id), tirado = t.fora.has(i.id), dec = i.approval_status;
+      const marca = modo === "escolher"
+        ? `<label class="pc-incl"><input type="checkbox" data-pritem="${iid}" data-prop="${pid}"${tirado ? "" : " checked"}> <span>${tirado ? "Fora do pedido" : "No pedido"}</span></label>`
+        : (dec === "approved" ? '<span class="pc-tag ok">Aprovado</span>' : dec === "rejected" ? '<span class="pc-tag">Recusado</span>' : "");
+      return `<div class="pc-item${tirado && modo === "escolher" ? " pc-fora" : ""}"><p>${esc(i.description)}<br><small>${esc(num(i.quantity))} × ${brl(i.unit_price)}</small></p><p class="v">${brl(valorItem(i))}</p>${marca}</div>`;
+    };
+
+    return `<details class="pc-cartao pc-os"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>Proposta ${esc(p.number || "")}</h2><p class="pc-mute">${esc(dataBR(p.date))}</p></div><span class="pc-osdir"><span class="pc-tag ${tom}">${esc(rot)}</span><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
       + (info.length ? '<div class="pc-meta">' + info.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("") + "</div>" : "")
-      + (itens.length ? '<div class="pc-itens">' + itens.map((i) => `<div class="pc-item"><p>${esc(i.description)}<br><small>${esc(num(i.quantity))} × ${brl(i.unit_price)}</small></p><p class="v">${brl(i.total ?? num(i.quantity) * num(i.unit_price))}</p></div>`).join("") + "</div>" : "")
+      + (decide && itens.length > 1 ? `<div class="pc-modos" role="group" aria-label="Como ver a proposta"><button type="button" data-prmodo="completa" data-prop="${pid}" aria-pressed="${modo === "completa"}">Proposta completa</button><button type="button" data-prmodo="escolher" data-prop="${pid}" aria-pressed="${modo === "escolher"}">Escolher itens</button></div>`
+        + (modo === "escolher" ? '<p class="pc-mute pc-dica">Desmarque o que você não quer agora. O total e as parcelas mudam na hora.</p>' : "") : "")
+      + (itens.length ? '<div class="pc-itens">' + itens.map(linhaItem).join("") + "</div>" : "")
       + (num(p.discount) > 0 ? `<div class="pc-total"><span>Desconto</span><b>− ${brl(p.discount)}</b></div>` : "")
-      + `<div class="pc-total"><span>Total da proposta</span><b>${brl(p.total)}</b></div>`
-      + formasPagamento(p, itens)
-      + (st === "pendente" && !vencida ? '<p class="pc-aviso">Pra aprovar ou tirar dúvidas sobre esta proposta, fale com a loja pelo WhatsApp.</p>' : "")
+      + `<div class="pc-total${mudou ? " pc-riscado" : ""}"><span>Total da proposta</span><b>${brl(t.base)}</b></div>`
+      + (mudou ? `<div class="pc-total pc-pedido"><span>${recusouParte ? "Você aprovou" : "Seu pedido"}: ${t.escolhidos.length} de ${itens.length} itens</span><b>${brl(t.pedido)}</b></div>` : "")
+      + formasPagamento(mudou ? t.pedido : t.base)
+      + (decide ? `<div id="pconf-${pid}"></div><div class="pc-acoes"><button class="pc-bt ok" type="button" data-prdecidir="approved" data-prop="${pid}"${t.escolhidos.length ? "" : " disabled"}>${t.escolhidos.length === itens.length ? "Aprovar a proposta" : `Aprovar ${t.escolhidos.length} ${t.escolhidos.length === 1 ? "item" : "itens"}`}</button><button class="pc-bt" type="button" data-prdecidir="rejected" data-prop="${pid}">Recusar a proposta</button></div>`
+        : (aberta ? '<p class="pc-aviso">Pra aprovar ou tirar dúvidas sobre esta proposta, fale com a loja pelo WhatsApp.</p>' : ""))
       + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta proposta</a></div></details>`;
+  }
+
+  function confirmarProposta(id, decisao) {
+    const p = (dados.proposals || []).find((x) => x.id === id);
+    if (!p) return;
+    const itens = p.items || [], t = totaisProposta(p, itens), alvo = $("pconf-" + id);
+    const recusarTudo = decisao === "rejected";
+    const fora = recusarTudo ? itens : itens.filter((i) => t.fora.has(i.id));
+    alvo.innerHTML = `<div class="pc-aviso" role="alertdialog" aria-labelledby="pct-${esc(id)}"><p id="pct-${esc(id)}"><b>${recusarTudo ? "Recusar toda a proposta?" : `Aprovar ${t.escolhidos.length} ${t.escolhidos.length === 1 ? "item" : "itens"} por ${brl(t.pedido)}?`}</b></p>`
+      + (!recusarTudo ? '<ul class="pc-lista">' + t.escolhidos.map((i) => `<li>${esc(i.description)} · ${brl(valorItem(i))}</li>`).join("") + "</ul>" : "")
+      + (fora.length && !recusarTudo ? `<p class="pc-mute">Ficam de fora: ${fora.map((i) => esc(i.description)).join("; ")}.</p>` : "")
+      + (fora.length ? `<label class="pc-motivo" for="pmot-${esc(id)}">Se quiser, conte o motivo<textarea id="pmot-${esc(id)}" maxlength="1000" rows="2"></textarea></label>` : "")
+      + `<p class="pc-mute">A loja recebe o seu pedido e combina o pagamento e a entrega com você.</p>`
+      + `<div class="pc-acoes"><button class="pc-bt ok" type="button" data-prconfirmar="${esc(decisao)}" data-prop="${esc(id)}">Sim, ${recusarTudo ? "recusar" : "aprovar"}</button><button class="pc-bt" type="button" data-prvoltar="${esc(id)}">Voltar</button></div></div>`;
+    alvo.querySelector("[data-prconfirmar]").focus();
+  }
+  async function enviarProposta(id, decisao, botao) {
+    const p = (dados.proposals || []).find((x) => x.id === id);
+    if (!p) return;
+    const itens = p.items || [], t = totaisProposta(p, itens);
+    const aprovados = decisao === "approved" ? t.escolhidos.map((i) => i.id) : [];
+    const recusados = itens.map((i) => i.id).filter((x) => !aprovados.includes(x));
+    const campo = $("pmot-" + id), motivo = campo ? campo.value.trim().slice(0, 1000) : "";
+    botao.disabled = true;
+    try {
+      await api("/customer/proposals/" + encodeURIComponent(id) + "/decision", { metodo: "POST", corpo: Object.assign({ approvedItemIds: aprovados, rejectedItemIds: recusados }, motivo ? { reason: motivo } : {}) });
+      delete forasProp[id]; delete modoProp[id];
+      dados = await api("/customer/home"); render(); aba("pr");
+      const novo = $("pconf-" + id) || $("v-pr");
+      novo.insertAdjacentHTML("afterbegin", `<p class="pc-aviso" role="status">${decisao === "approved" ? "Pedido enviado. A loja já foi avisada e vai combinar o pagamento e a entrega com você." : "Proposta recusada. A loja já foi avisada."}</p>`);
+    } catch (e) {
+      tratarErro(e); botao.disabled = false;
+      const alvo = $("pconf-" + id);
+      if (alvo) alvo.insertAdjacentHTML("beforeend", `<p class="pc-erro" role="alert">${esc(e.message || "Não foi possível registrar agora.")}</p>`);
+    }
+  }
+  function renderPropostas() {
+    const props = Array.isArray(dados.proposals) ? dados.proposals.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))) : [];
+    $("v-pr").innerHTML = props.length ? props.map(cartaoProposta).join("")
+      : '<div class="pc-cartao"><p>Quando a loja montar uma proposta de venda pra você, como uma peça ou um computador novo, ela aparece aqui.</p></div>';
   }
 
   function cartaoEquip(e, ordens) {
@@ -348,9 +424,7 @@
     $("v-eq").innerHTML = eqs.length ? '<div class="pc-grade">' + eqs.map((e) => cartaoEquip(e, ordens)).join("") + "</div>"
       : '<div class="pc-cartao"><p>Nenhum equipamento cadastrado ainda.</p></div>';
 
-    const props = Array.isArray(dados.proposals) ? dados.proposals.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))) : [];
-    $("v-pr").innerHTML = props.length ? props.map(cartaoProposta).join("")
-      : '<div class="pc-cartao"><p>Quando a loja montar uma proposta de venda pra você, como uma peça ou um computador novo, ela aparece aqui.</p></div>';
+    renderPropostas();
 
     const feitas = ordens.filter(encerrada);
     const vendas = Array.isArray(dados.sales) ? dados.sales : [];
@@ -399,6 +473,26 @@
   document.querySelector(".pc-abas").addEventListener("keydown", (e) => {
     const ks = ["os", "eq", "pr", "hi"], cur = ks.findIndex((k) => $("t-" + k).getAttribute("aria-selected") === "true");
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = (cur + (e.key === "ArrowRight" ? 1 : ks.length - 1)) % ks.length; aba(ks[n]); $("t-" + ks[n]).focus(); }
+  });
+  $("v-pr").addEventListener("change", (e) => {
+    const cx = e.target.closest("[data-pritem]");
+    if (!cx) return;
+    const id = cx.getAttribute("data-prop"), it = cx.getAttribute("data-pritem");
+    const s = forasProp[id] || (forasProp[id] = new Set());
+    if (cx.checked) s.delete(it); else s.add(it);
+    renderPropostas();
+    const volta = document.querySelector(`[data-pritem="${CSS.escape(it)}"]`);
+    if (volta) volta.focus();
+  });
+  $("v-pr").addEventListener("click", (e) => {
+    const md = e.target.closest("[data-prmodo]");
+    if (md) { modoProp[md.getAttribute("data-prop")] = md.getAttribute("data-prmodo"); renderPropostas(); const b = document.querySelector(`[data-prmodo="${md.getAttribute("data-prmodo")}"][data-prop="${CSS.escape(md.getAttribute("data-prop"))}"]`); if (b) b.focus(); return; }
+    const dc = e.target.closest("[data-prdecidir]");
+    if (dc) return confirmarProposta(dc.getAttribute("data-prop"), dc.getAttribute("data-prdecidir"));
+    const cf = e.target.closest("[data-prconfirmar]");
+    if (cf) return enviarProposta(cf.getAttribute("data-prop"), cf.getAttribute("data-prconfirmar"), cf);
+    const vt = e.target.closest("[data-prvoltar]");
+    if (vt) $("pconf-" + vt.getAttribute("data-prvoltar")).innerHTML = "";
   });
   $("v-os").addEventListener("click", (e) => {
     const anx = e.target.closest("[data-anexos]");
