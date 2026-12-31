@@ -132,3 +132,14 @@ summary.pc-oshead::-webkit-details-marker { display: none; }
 details.pc-os[open] .pc-seta { transform: rotate(180deg); }
 details.pc-os:not([open]) { padding-bottom: 22px; }
 summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-offset: 4px; border-radius: 8px; }
+
+.pc-tlh { display: block; margin-top: 4px; font-size: .74rem; font-weight: 400; color: var(--mc-texto); opacity: .85; }
+.pc-registro { margin: 6px 0 14px; }
+.pc-registro summary { cursor: pointer; color: var(--mc-azul); font-weight: 600; font-size: .92rem; }
+.pc-registro ul { list-style: none; margin: 12px 0 6px; padding: 0 0 0 14px; border-left: 3px solid var(--mc-borda); }
+.pc-registro li { display: grid; grid-template-columns: 150px 1fr auto; gap: 4px 14px; padding: 7px 0; font-size: .9rem; align-items: baseline; }
+.pc-registro li time { color: var(--mc-texto); font-variant-numeric: tabular-nums; }
+.pc-registro li.et span { color: var(--mc-tinta); font-weight: 600; }
+.pc-registro li.dec span { color: var(--mc-texto); }
+.pc-registro li small { color: var(--mc-texto); white-space: nowrap; }
+@media (max-width: 640px) { .pc-registro li { grid-template-columns: 1fr; gap: 2px; } }

@@ -26,7 +26,7 @@
   };
   const dataHora = (v) => {
     const d = new Date(v);
-    return isNaN(d) ? "" : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+    return isNaN(d) ? "" : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).replace(", ", " às ");
   };
 
   // Mesma regra da customer-api (normalizePhoneDigits + buildPhoneLoginEmail)
@@ -109,12 +109,67 @@
   };
   const encerrada = (o) => ["entregue", "recusada", "desistencia", "desistencia_cliente", "cancelada"].includes(String(o.status || "").toLowerCase());
 
+  /* Registro com data e hora: vem das linhas type="status" do histórico da OS.
+     O MC Tech não grava o código da etapa, só o texto; por isso a etapa é reconhecida pela frase. */
+  const REGRAS_ETAPA = [
+    [/encerrada|desist[eê]ncia|cliente recusou/i, "Encerrada"],
+    [/^ordem de servi[cç]o aberta|equipamento recebido/i, "Recebido"],
+    [/in[ií]cio de avalia/i, "Início de avaliação"],
+    [/aguardando aprova/i, "Aguardando aprovação"],
+    [/aguardando pe[cç]a/i, "Aguardando peça"],
+    [/fila de manuten/i, "Fila de manutenção"],
+    [/em manuten/i, "Em manutenção"],
+    [/entregue/i, "Entregue"],
+    [/^os finalizada|conclus[aã]o t[eé]cnica/i, "Pronto para retirada"]
+  ];
+  const etapaDe = (txt) => { const r = REGRAS_ETAPA.find(([re]) => re.test(String(txt || ""))); return r ? r[1] : ""; };
+  function eventos(o) {
+    const lista = [];
+    (Array.isArray(o.history) ? o.history : []).forEach((h) => {
+      if (h.type !== "status" || !h.date) return;
+      const nome = etapaDe(h.description);
+      if (nome) lista.push({ at: h.date, nome, etapa: true });
+    });
+    (((o.financial_breakdown || {}).items) || []).forEach((i) => {
+      if (!i.customer_decision_at || !/^(approved|rejected)$/.test(i.approval_status || "")) return;
+      lista.push({ at: i.customer_decision_at, nome: (i.approval_status === "approved" ? "Você aprovou: " : "Você recusou: ") + i.description });
+    });
+    return lista.sort((a, b) => new Date(a.at) - new Date(b.at));
+  }
+  const duracao = (ms) => {
+    const min = Math.max(0, Math.round(ms / 60000));
+    if (min < 1) return "menos de 1 min";
+    if (min < 60) return min + " min";
+    const h = Math.floor(min / 60), m = min % 60;
+    if (h < 24) return h + "h" + (m ? " " + m + "min" : "");
+    const d = Math.floor(h / 24), hr = h % 24;
+    return d + (d === 1 ? " dia" : " dias") + (hr ? " e " + hr + "h" : "");
+  };
+  function registro(o) {
+    const ev = eventos(o);
+    if (!ev.length) return "";
+    const etapas = ev.filter((e) => e.etapa);
+    const linhas = ev.map((e) => {
+      let tempo = "";
+      if (e.etapa) {
+        const prox = etapas[etapas.indexOf(e) + 1];
+        tempo = prox ? "durou " + duracao(new Date(prox.at) - new Date(e.at)) : (encerrada(o) ? "" : "há " + duracao(Date.now() - new Date(e.at)));
+      }
+      return `<li class="${e.etapa ? "et" : "dec"}"><time datetime="${esc(e.at)}">${esc(dataHora(e.at))}</time><span>${esc(e.nome)}</span>${tempo ? `<small>${esc(tempo)}</small>` : ""}</li>`;
+    }).join("");
+    const total = etapas.length > 1 ? `<p class="pc-mute">Tempo total até agora: ${esc(duracao((encerrada(o) ? new Date(etapas[etapas.length - 1].at) : Date.now()) - new Date(etapas[0].at)))}</p>` : "";
+    return `<details class="pc-registro"><summary><i class="fa-regular fa-clock" aria-hidden="true"></i> Ver o registro com data e hora</summary><ul>${linhas}</ul>${total}</details>`;
+  }
+  /* Primeiro horário em que a OS entrou em cada etapa */
+  const horaEtapa = (o) => { const m = {}; eventos(o).forEach((e) => { if (e.etapa && !m[e.nome]) m[e.nome] = e.at; }); return m; };
+
   function linhaTempo(o) {
-    const at = passoDe(o), fim = String(o.status).toLowerCase() === "entregue", ps = passosDe(o);
+    const at = passoDe(o), fim = String(o.status).toLowerCase() === "entregue", ps = passosDe(o), hs = horaEtapa(o);
     return `<ol class="pc-tl n${ps.length}" aria-label="Andamento da ordem de serviço">` + ps.map((p, i) => {
       const cl = i < at || fim ? "feito" : i === at ? "atual" : "";
-      return `<li class="${cl}"${cl === "atual" ? ' aria-current="step"' : ""}><span class="pt">${cl === "feito" ? "✓" : i + 1}</span>${esc(nomePasso(o, i))}</li>`;
-    }).join("") + "</ol>";
+      const h = cl && hs[p.nome] ? `<small class="pc-tlh">${esc(dataHora(hs[p.nome]))}</small>` : "";
+      return `<li class="${cl}"${cl === "atual" ? ' aria-current="step"' : ""}><span class="pt">${cl === "feito" ? "✓" : i + 1}</span>${esc(nomePasso(o, i))}${h}</li>`;
+    }).join("") + "</ol>" + registro(o);
   }
   function itensFinanceiros(o) {
     const fb = o.financial_breakdown || {};
