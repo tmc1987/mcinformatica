@@ -311,12 +311,15 @@
   const valorItem = (i) => num(i.total ?? num(i.quantity) * num(i.unit_price));
   function totaisProposta(p, itens) {
     const fora = forasProp[p.id] || new Set();
+    /* Itens sempre independentes: o total é a soma dos itens menos o desconto
+       (no modo "opções" do MC Tech o total gravado é só o maior item). */
     const cheio = itens.reduce((a, i) => a + valorItem(i), 0);
-    const base = num(p.total) > 0 ? num(p.total) : cheio;
+    const desc = num(p.discount);
+    const base = cheio > 0 ? arred(Math.max(cheio - desc, 0)) : num(p.total);
     const escolhidos = itens.filter((i) => !fora.has(i.id) && i.approval_status !== "rejected");
     const parcial = escolhidos.reduce((a, i) => a + valorItem(i), 0);
-    /* Desconto da proposta é repartido na proporção dos itens escolhidos */
-    const pedido = cheio > 0 ? arred(base * parcial / cheio) : 0;
+    /* Desconto repartido na proporção do valor escolhido */
+    const pedido = cheio > 0 ? arred(Math.max(parcial - desc * parcial / cheio, 0)) : 0;
     return { base, pedido, escolhidos, fora };
   }
   function cartaoProposta(p) {
