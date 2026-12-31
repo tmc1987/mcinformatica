@@ -310,13 +310,15 @@
   const modoProp = {};             // id da proposta -> "completa" | "escolher"
   const valorItem = (i) => num(i.total ?? num(i.quantity) * num(i.unit_price));
   function totaisProposta(p, itens) {
-    const fora = forasProp[p.id] || new Set();
+    /* Começa com o que o cliente já recusou antes, se ele já respondeu */
+    if (!forasProp[p.id]) forasProp[p.id] = new Set(itens.filter((i) => i.approval_status === "rejected").map((i) => i.id));
+    const fora = forasProp[p.id];
     /* Itens sempre independentes: o total é a soma dos itens menos o desconto
        (no modo "opções" do MC Tech o total gravado é só o maior item). */
     const cheio = itens.reduce((a, i) => a + valorItem(i), 0);
     const desc = num(p.discount);
     const base = cheio > 0 ? arred(Math.max(cheio - desc, 0)) : num(p.total);
-    const escolhidos = itens.filter((i) => !fora.has(i.id) && i.approval_status !== "rejected");
+    const escolhidos = itens.filter((i) => !fora.has(i.id));
     const parcial = escolhidos.reduce((a, i) => a + valorItem(i), 0);
     /* Desconto repartido na proporção do valor escolhido */
     const pedido = cheio > 0 ? arred(Math.max(parcial - desc * parcial / cheio, 0)) : 0;
@@ -326,7 +328,11 @@
     const st = String(p.status || "").toLowerCase(), ate = validadeAte(p);
     const vencida = st === "pendente" && ate && ate < new Date().toISOString().slice(0, 10);
     const itens = Array.isArray(p.items) ? p.items : [];
-    const [rot, tom] = vencida ? ["Vencida", ""] : st === "aprovada" && itens.some((i) => i.approval_status === "rejected") ? ["Aprovada em parte", "ok"] : (STATUS_PROP[st] || [p.status || "Proposta", ""]);
+    const respondeu = itens.some((i) => i.approval_status === "approved" || i.approval_status === "rejected");
+    const [rot, tom] = vencida ? ["Vencida", ""]
+      : st === "aprovada" && itens.some((i) => i.approval_status === "rejected") ? ["Aprovada em parte", "ok"]
+      : st === "pendente" && respondeu ? ["Resposta enviada", "ok"]
+      : (STATUS_PROP[st] || [p.status || "Proposta", ""]);
     const aberta = st === "pendente" && !vencida;
     const decide = DECIDE_PROPOSTA && aberta && itens.length > 0;
     const modo = decide && itens.length > 1 ? (modoProp[p.id] || "completa") : "completa";
@@ -354,6 +360,7 @@
       + `<div class="pc-total${mudou ? " pc-riscado" : ""}"><span>Total da proposta</span><b>${brl(t.base)}</b></div>`
       + (mudou ? `<div class="pc-total pc-pedido"><span>${recusouParte ? "Você aprovou" : "Seu pedido"}: ${t.escolhidos.length} de ${itens.length} itens</span><b>${brl(t.pedido)}</b></div>` : "")
       + formasPagamento(mudou ? t.pedido : t.base)
+      + (decide && respondeu ? '<p class="pc-mute pc-dica">A loja já recebeu a sua resposta. Enquanto a proposta estiver válida, você pode mudar a escolha e enviar de novo.</p>' : "")
       + (decide ? `<div id="pconf-${pid}"></div><div class="pc-acoes"><button class="pc-bt ok" type="button" data-prdecidir="approved" data-prop="${pid}"${t.escolhidos.length ? "" : " disabled"}>${t.escolhidos.length === itens.length ? "Aprovar a proposta" : `Aprovar ${t.escolhidos.length} ${t.escolhidos.length === 1 ? "item" : "itens"}`}</button><button class="pc-bt" type="button" data-prdecidir="rejected" data-prop="${pid}">Recusar a proposta</button></div>`
         : (aberta ? '<p class="pc-aviso">Pra aprovar ou tirar dúvidas sobre esta proposta, fale com a loja pelo WhatsApp.</p>' : ""))
       + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta proposta</a></div></details>`;
