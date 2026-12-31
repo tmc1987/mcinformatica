@@ -143,3 +143,4 @@ summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-off
 .pc-registro li.dec span { color: var(--mc-texto); }
 .pc-registro li small { color: var(--mc-texto); white-space: nowrap; }
 @media (max-width: 640px) { .pc-registro li { grid-template-columns: 1fr; gap: 2px; } }
+.pc-tag.ok { background: #e3f6ea; color: #17643a; }
