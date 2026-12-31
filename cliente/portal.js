@@ -286,18 +286,36 @@
     const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + dias));
     return d.toISOString().slice(0, 10);
   }
+  /* Mesmo cálculo da proposta impressa do MC Tech: taxa repassada "por dentro",
+     total no cartão = valor / (1 - taxa), parcela = total / n, cada um arredondado. Pix sem acréscimo. */
+  const TAXAS_CARTAO = { 1: 3.15, 2: 5.39, 3: 6.12, 4: 6.85, 5: 7.57, 6: 8.28, 7: 8.99, 8: 9.69, 9: 10.38, 10: 11.06, 11: 11.74, 12: 12.4 };
+  const arred = (v) => Math.round(v * 100) / 100;
+  function formasPagamento(p, itens) {
+    const base = num(p.total) > 0 ? num(p.total) : itens.reduce((a, i) => a + num(i.quantity) * num(i.unit_price), 0);
+    if (!(base > 0)) return "";
+    const linhas = Object.keys(TAXAS_CARTAO).map(Number).map((n) => {
+      const total = base / (1 - TAXAS_CARTAO[n] / 100);
+      return `<tr><td>${n}x${n === 1 ? " <small>(crédito à vista)</small>" : ""}</td><td>${brl(arred(total / n))}</td><td>${brl(arred(total))}</td></tr>`;
+    }).join("");
+    return `<div class="pc-pagto"><h3><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Formas de pagamento</h3>`
+      + `<p class="pc-pix"><span>PIX ou dinheiro</span><b>${brl(arred(base))}</b><small>sem acréscimo</small></p>`
+      + `<table class="pc-parc"><caption>Cartão de crédito</caption><thead><tr><th scope="col">Parcelas</th><th scope="col">Valor da parcela</th><th scope="col">Total</th></tr></thead><tbody>${linhas}</tbody></table>`
+      + `<p class="pc-mute pc-nota">Valores para cartão de crédito, bandeiras Visa e Mastercard.</p></div>`;
+  }
+
   function cartaoProposta(p) {
     const st = String(p.status || "").toLowerCase(), ate = validadeAte(p);
     const vencida = st === "pendente" && ate && ate < new Date().toISOString().slice(0, 10);
     const [rot, tom] = vencida ? ["Vencida", ""] : (STATUS_PROP[st] || [p.status || "Proposta", ""]);
     const itens = Array.isArray(p.items) ? p.items : [];
     const msg = encodeURIComponent(`Olá! Sobre a proposta ${p.number || ""}: `);
-    const info = [["Data", dataBR(p.date)], ["Válida até", ate ? dataBR(ate) : ""], ["Pagamento", p.payment_conditions], ["Prazo de entrega", p.delivery_time], ["Garantia", p.warranty], ["Envio", p.shipping_method]].filter(([, v]) => v);
+    const info = [["Data", dataBR(p.date)], ["Válida até", ate ? dataBR(ate) : ""], ["Prazo de entrega", p.delivery_time], ["Garantia", p.warranty], ["Envio", p.shipping_method]].filter(([, v]) => v);
     return `<details class="pc-cartao pc-os"${st === "pendente" && !vencida ? " open" : ""}><summary class="pc-oshead"><div><h2>Proposta ${esc(p.number || "")}</h2><p class="pc-mute">${esc(dataBR(p.date))}</p></div><span class="pc-osdir"><span class="pc-tag ${tom}">${esc(rot)}</span><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
       + (info.length ? '<div class="pc-meta">' + info.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("") + "</div>" : "")
       + (itens.length ? '<div class="pc-itens">' + itens.map((i) => `<div class="pc-item"><p>${esc(i.description)}<br><small>${esc(num(i.quantity))} × ${brl(i.unit_price)}</small></p><p class="v">${brl(i.total ?? num(i.quantity) * num(i.unit_price))}</p></div>`).join("") + "</div>" : "")
       + (num(p.discount) > 0 ? `<div class="pc-total"><span>Desconto</span><b>− ${brl(p.discount)}</b></div>` : "")
       + `<div class="pc-total"><span>Total da proposta</span><b>${brl(p.total)}</b></div>`
+      + formasPagamento(p, itens)
       + (st === "pendente" && !vencida ? '<p class="pc-aviso">Pra aprovar ou tirar dúvidas sobre esta proposta, fale com a loja pelo WhatsApp.</p>' : "")
       + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta proposta</a></div></details>`;
   }

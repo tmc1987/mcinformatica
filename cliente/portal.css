@@ -144,3 +144,17 @@ summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-off
 .pc-registro li small { color: var(--mc-texto); white-space: nowrap; }
 @media (max-width: 640px) { .pc-registro li { grid-template-columns: 1fr; gap: 2px; } }
 .pc-tag.ok { background: #e3f6ea; color: #17643a; }
+
+.pc-pagto { margin: 18px 0 8px; padding: 16px 18px; border: 1px solid var(--mc-borda); border-radius: 14px; background: #fff; }
+.pc-pagto h3 { margin: 0 0 12px; font-size: 1.05rem; color: var(--mc-tinta); display: flex; align-items: center; gap: 8px; }
+.pc-pagto h3 i { color: var(--mc-azul); }
+.pc-pix { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 0 0 14px; padding: 12px 14px; border-radius: 10px; background: #e3f6ea; color: #17643a; }
+.pc-pix b { font-size: 1.25rem; }
+.pc-parc { width: 100%; border-collapse: collapse; font-size: .93rem; font-variant-numeric: tabular-nums; }
+.pc-parc caption { text-align: left; font-weight: 600; color: var(--mc-tinta); padding-bottom: 6px; }
+.pc-parc th { text-align: left; font-weight: 600; color: var(--mc-texto); border-bottom: 2px solid var(--mc-borda); padding: 6px 8px; }
+.pc-parc td { padding: 7px 8px; border-bottom: 1px solid var(--mc-borda); color: var(--mc-tinta); }
+.pc-parc th:not(:first-child), .pc-parc td:not(:first-child) { text-align: right; }
+.pc-parc tbody tr:nth-child(odd) td { background: rgba(18, 98, 228, .03); }
+.pc-parc small { color: var(--mc-texto); }
+.pc-nota { margin: 10px 0 0; font-size: .82rem; }
