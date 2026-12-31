@@ -124,3 +124,11 @@
 .pc-motivo { display: block; margin: 10px 0 4px; font-size: .9rem; color: var(--mc-texto); }
 .pc-motivo textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--mc-borda); border-radius: 10px; font: inherit; resize: vertical; background: #fff; color: var(--mc-tinta); }
 .pc-motivo textarea:focus { outline: 2px solid var(--mc-azul); outline-offset: 1px; }
+
+summary.pc-oshead { cursor: pointer; list-style: none; }
+summary.pc-oshead::-webkit-details-marker { display: none; }
+.pc-osdir { display: inline-flex; align-items: center; gap: 12px; }
+.pc-seta { color: var(--mc-azul); transition: transform .2s ease; }
+details.pc-os[open] .pc-seta { transform: rotate(180deg); }
+details.pc-os:not([open]) { padding-bottom: 22px; }
+summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-offset: 4px; border-radius: 8px; }

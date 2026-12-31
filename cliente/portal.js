@@ -24,6 +24,10 @@
     const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/);
     return m ? `${m[3]}/${m[2]}/${m[1]}` : String(s);
   };
+  const dataHora = (v) => {
+    const d = new Date(v);
+    return isNaN(d) ? "" : d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  };
 
   // Mesma regra da customer-api (normalizePhoneDigits + buildPhoneLoginEmail)
   const loginDigits = (v) => { const d = dig(v); return d.startsWith("55") && d.length > 11 ? d.slice(2) : d; };
@@ -122,7 +126,7 @@
       const botoes = pend
         ? `<div class="pc-acoes"><button class="pc-bt ok" type="button" data-decidir="approved" data-os="${esc(o.id)}" data-item="${hid}">Aprovar</button><button class="pc-bt" type="button" data-decidir="rejected" data-os="${esc(o.id)}" data-item="${hid}">Recusar</button></div>`
         : "";
-      return `<div class="pc-item"><p>${esc(i.description)}<br><small>${esc(i.approval_status_label || "")}</small></p><p class="v">${brl(i.value)}</p>${botoes}</div>`;
+      return `<div class="pc-item"><p>${esc(i.description)}<br><small>${esc(i.approval_status_label || "")}${i.customer_decision_at ? " em " + esc(dataHora(i.customer_decision_at)) : ""}</small></p><p class="v">${brl(i.value)}</p>${botoes}</div>`;
     }).join("") + "</div>";
   }
 
@@ -146,6 +150,7 @@
       await api("/customer/service-orders/" + encodeURIComponent(os) + "/approval", { metodo: "POST", corpo: Object.assign({ decision: decisao, historyIds: [item] }, motivo ? { reason: motivo } : {}) });
       dados = await api("/customer/home"); render();
       const novo = $("conf-" + os);
+      if (novo && novo.closest("details")) novo.closest("details").open = true;
       if (novo) novo.innerHTML = `<p class="pc-aviso" role="status">${decisao === "approved" ? "Serviço aprovado. A loja já foi avisada." : "Serviço recusado. A loja já foi avisada."}</p>`;
     } catch (e) {
       tratarErro(e); botao.disabled = false;
@@ -197,12 +202,14 @@
     return nomePasso(o, passoDe(o));
   };
 
+  let abrirTodas = false;
   function cartaoOS(o) {
     const fb = o.financial_breakdown || {};
     const pend = num(fb.pending_total) > 0;
     const tag = pend ? '<span class="pc-tag warn"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Precisa da sua aprovação</span>' : `<span class="pc-tag">${esc(statusTexto(o))}</span>`;
     const msg = encodeURIComponent(`Olá! Sobre a ${o.number || "minha OS"}: `);
-    return `<article class="pc-cartao pc-os"><div class="pc-oshead"><div><h2>${esc(o.number)}</h2><p class="pc-mute">${esc(eqNome(o.equipment_id))}</p></div>${tag}</div>`
+    const aberta = pend || abrirTodas;
+    return `<details class="pc-cartao pc-os"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>${esc(o.number)}</h2><p class="pc-mute">${esc(eqNome(o.equipment_id))}</p></div><span class="pc-osdir">${tag}<i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
       + linhaTempo(o)
       + `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
       + (o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
@@ -213,7 +220,7 @@
       + (pend ? `<p class="pc-aviso">Falta decidir ${brl(fb.pending_total)} em serviços. Aprove ou recuse cada item acima.</p>` : "")
       + `<div id="conf-${esc(o.id)}"></div>`
       + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta OS</a>`
-      + `<button class="pc-bt" type="button" data-anexos="${esc(o.id)}"><i class="fa-solid fa-images" aria-hidden="true"></i> Fotos e documentos</button></div><div class="pc-anexos" id="anx-${esc(o.id)}"></div></article>`;
+      + `<button class="pc-bt" type="button" data-anexos="${esc(o.id)}"><i class="fa-solid fa-images" aria-hidden="true"></i> Fotos e documentos</button></div><div class="pc-anexos" id="anx-${esc(o.id)}"></div></details>`;
   }
 
   function cartaoEquip(e, ordens) {
@@ -236,6 +243,7 @@
     $("olaSub").textContent = c.city ? `${c.city}${c.state ? "/" + c.state : ""}` : "";
     const ordens = Array.isArray(dados.serviceOrders) ? dados.serviceOrders : [];
     const ativas = ordens.filter((o) => !encerrada(o));
+    abrirTodas = ativas.length === 1;
     $("v-os").innerHTML = ativas.length ? ativas.map(cartaoOS).join("")
       : '<div class="pc-cartao"><h2>Nenhuma OS em andamento</h2><p class="pc-mute">Quando seu equipamento der entrada na loja, ele aparece aqui.</p></div>';
 
