@@ -120,3 +120,7 @@
     .pc-entrada { grid-template-columns: 1fr; }
     .btn-sair { padding-inline: 12px; }
 }
+
+.pc-motivo { display: block; margin: 10px 0 4px; font-size: .9rem; color: var(--mc-texto); }
+.pc-motivo textarea { display: block; width: 100%; margin-top: 6px; padding: 10px 12px; border: 1px solid var(--mc-borda); border-radius: 10px; font: inherit; resize: vertical; background: #fff; color: var(--mc-tinta); }
+.pc-motivo textarea:focus { outline: 2px solid var(--mc-azul); outline-offset: 1px; }

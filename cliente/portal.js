@@ -103,7 +103,7 @@
     if (nome === "Aguardando aprovação" && st === "aguardando_aprovacao" && respondida(o)) return "Aprovação respondida";
     return nome;
   };
-  const encerrada = (o) => ["entregue", "desistencia", "desistencia_cliente", "cancelada"].includes(String(o.status || "").toLowerCase());
+  const encerrada = (o) => ["entregue", "recusada", "desistencia", "desistencia_cliente", "cancelada"].includes(String(o.status || "").toLowerCase());
 
   function linhaTempo(o) {
     const at = passoDe(o), fim = String(o.status).toLowerCase() === "entregue", ps = passosDe(o);
@@ -134,14 +134,16 @@
     const alvo = $("conf-" + os);
     const verbo = decisao === "approved" ? "Aprovar" : "Recusar";
     alvo.innerHTML = `<div class="pc-aviso" role="alertdialog" aria-labelledby="ct-${esc(os)}"><p id="ct-${esc(os)}"><b>${verbo} este serviço?</b><br>${esc(it.description)} · ${brl(it.value)}</p>`
+      + (decisao === "rejected" ? `<label class="pc-motivo" for="mot-${esc(os)}">Se quiser, conte o motivo da recusa<textarea id="mot-${esc(os)}" maxlength="1000" rows="2" placeholder="Ex.: vou pensar no orçamento, prefiro só o diagnóstico"></textarea></label>` : "")
       + `<div class="pc-acoes"><button class="pc-bt ok" type="button" data-confirmar="${esc(decisao)}" data-os="${esc(os)}" data-item="${esc(item)}">Sim, ${verbo.toLowerCase()}</button><button class="pc-bt" type="button" data-cancelar="${esc(os)}">Voltar</button></div></div>`;
     alvo.querySelector("[data-confirmar]").focus();
   }
   async function enviarDecisao(os, item, decisao, botao) {
     botao.disabled = true;
     const alvo = $("conf-" + os);
+    const campo = $("mot-" + os), motivo = campo ? campo.value.trim().slice(0, 1000) : "";
     try {
-      await api("/customer/service-orders/" + encodeURIComponent(os) + "/approval", { metodo: "POST", corpo: { decision: decisao, historyIds: [item] } });
+      await api("/customer/service-orders/" + encodeURIComponent(os) + "/approval", { metodo: "POST", corpo: Object.assign({ decision: decisao, historyIds: [item] }, motivo ? { reason: motivo } : {}) });
       dados = await api("/customer/home"); render();
       const novo = $("conf-" + os);
       if (novo) novo.innerHTML = `<p class="pc-aviso" role="status">${decisao === "approved" ? "Serviço aprovado. A loja já foi avisada." : "Serviço recusado. A loja já foi avisada."}</p>`;
@@ -246,10 +248,10 @@
     const valorOS = (o) => num(o.final_value || (o.financial_breakdown || {}).approved_total);
     const total = feitas.reduce((a, o) => a + valorOS(o), 0) + vendas.reduce((a, s) => a + num(s.total), 0);
     const linhas = [
-      ...feitas.map((o) => ({ os: true, dt: o.delivery_date || o.completion_date || o.entry_date, t: `${o.number} · ${eqNome(o.equipment_id)}`, s: `${o.delivery_date ? "Entregue em " + dataBR(o.delivery_date) : "Encerrada"}${o.payment_method ? " · " + o.payment_method : ""}`, v: valorOS(o), d: o.final_report })),
+      ...feitas.map((o) => ({ os: true, dt: o.delivery_date || o.completion_date || o.entry_date, t: `${o.number} · ${eqNome(o.equipment_id)}`, s: `${String(o.status).toLowerCase() === "recusada" ? "Orçamento recusado" + (o.completion_date ? " em " + dataBR(o.completion_date) : "") : o.delivery_date ? "Entregue em " + dataBR(o.delivery_date) : "Encerrada"}${o.payment_method ? " · " + o.payment_method : ""}`, v: valorOS(o), d: o.final_report })),
       ...vendas.map((s) => ({ os: false, dt: s.date, t: (s.items || []).map((i) => i.description).filter(Boolean).join(", ") || "Compra na loja", s: `Compra em ${dataBR(s.date)}${s.payment_method ? " · " + s.payment_method : ""}`, v: num(s.total) }))
     ].sort((a, b) => String(b.dt || "").localeCompare(String(a.dt || "")));
-    $("v-hi").innerHTML = `<div class="pc-resumo"><div class="pc-cartao"><b>${feitas.length}</b><span>serviços concluídos</span></div><div class="pc-cartao"><b>${brl(total)}</b><span>total pago em serviços e compras</span></div><div class="pc-cartao"><b>${eqs.length}</b><span>equipamentos cadastrados</span></div></div>`
+    $("v-hi").innerHTML = `<div class="pc-resumo"><div class="pc-cartao"><b>${feitas.filter((o) => String(o.status).toLowerCase() !== "recusada").length}</b><span>serviços concluídos</span></div><div class="pc-cartao"><b>${brl(total)}</b><span>total pago em serviços e compras</span></div><div class="pc-cartao"><b>${eqs.length}</b><span>equipamentos cadastrados</span></div></div>`
       + (linhas.length ? '<div class="pc-cartao"><ul class="pc-hist">' + linhas.map((l) =>
         `<li><span class="ic" aria-hidden="true"><i class="fa-solid ${l.os ? "fa-screwdriver-wrench" : "fa-bag-shopping"}"></i></span><div><p>${esc(l.t)}</p><small>${esc(l.s)}${l.d ? "<br>" + esc(l.d) : ""}</small></div><span class="v">${brl(l.v)}</span></li>`).join("") + "</ul></div>"
         : '<div class="pc-cartao"><p>Seu histórico aparece aqui depois do primeiro atendimento.</p></div>');
