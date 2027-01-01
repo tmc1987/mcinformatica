@@ -258,32 +258,50 @@
   };
 
   let abrirTodas = false;
-  /* Resumo do que foi feito, no topo da OS encerrada */
+  /* A história da OS encerrada, na ordem do atendimento:
+     motivo da visita, avaliação e diagnóstico, serviços, solução e entrega. */
   function resumoFeito(o) {
     const fb = o.financial_breakdown || {}, itens = Array.isArray(fb.items) ? fb.items : [];
     const recusada = String(o.status).toLowerCase() === "recusada";
     const desc = (i) => String(i.description || i.name || i.title || "").trim();
     const norm = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
     const hs = horaEtapa(o);
-    const exec = hs["Em manutenção"] || hs["Pronto para retirada"] || o.completion_date;
+    const quandoEt = (...n) => { for (const k of n) if (hs[k]) return hs[k]; return ""; };
+    const exec = quandoEt("Em manutenção", "Pronto para retirada") || o.completion_date;
     const feitos = itens.filter((i) => i.approval_status !== "rejected" && desc(i));
     const recusados = itens.filter((i) => i.approval_status === "rejected" && desc(i));
     const vistos = new Set(itens.map((i) => norm(desc(i))));
     const extras = (Array.isArray(o.history) ? o.history : []).filter((h) => h.type !== "status" && String(h.description || "").trim() && !vistos.has(norm(h.description)));
-    const quando = (i) => [i.customer_decision_at ? "Aprovado em " + dataHora(i.customer_decision_at) : "", exec && !recusada ? "executado em " + dataBR(exec) : ""].filter(Boolean).join(" · ");
+    const ehDiag = (h) => /diagn|avalia|teste|an[aá]lise|obs|note|nota/i.test(h.type || "");
+    const diagExtras = extras.filter(ehDiag), outros = extras.filter((h) => !ehDiag(h));
+    const diagTexto = String(o.diagnosis || o.technical_diagnosis || o.initial_diagnosis || o.diagnostic || "").trim();
     const li = (titulo, sub, v) => `<li><div><b>${esc(titulo)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>${v > 0 ? `<span class="v">${brl(v)}</span>` : ""}</li>`;
-    const linhas = feitos.map((i) => li(desc(i), quando(i), num(i.value)))
-      .concat(extras.map((h) => li((/pe[cç]a|part/i.test(h.type || "") ? "Peça: " : "") + String(h.description).trim(), h.date ? dataBR(h.date) : "", num(h.value || h.amount))));
+    const quando = (i) => [i.customer_decision_at ? "Aprovado em " + dataHora(i.customer_decision_at) : "", exec && !recusada ? "executado em " + dataHora(exec) : ""].filter(Boolean).join(" · ");
+    const servicos = feitos.map((i) => li(desc(i), quando(i), num(i.value)))
+      .concat(outros.map((h) => li((/pe[cç]a|part/i.test(h.type || "") ? "Peça: " : "") + String(h.description).trim(), h.date ? dataHora(h.date) : "", num(h.value || h.amount))));
     const pago = recusada ? 0 : num(o.final_value) > 0 ? num(o.final_value) : num(fb.approved_total);
-    const titulo = recusada ? "Orçamento recusado" : "O que foi feito";
-    const sub = recusada ? (o.completion_date ? "Encerrada em " + dataBR(o.completion_date) : "")
-      : [exec ? "Executado em " + dataBR(exec) : "", o.delivery_date ? "entregue em " + dataBR(o.delivery_date) : ""].filter(Boolean).join(", ");
-    return `<section class="pc-feito"><h3><i class="fa-solid ${recusada ? "fa-ban" : "fa-circle-check"}" aria-hidden="true"></i> ${titulo}</h3>`
-      + (sub ? `<p class="pc-feito-sub">${esc(sub)}</p>` : "")
-      + (linhas.length ? `<ul class="pc-feito-lista">${linhas.join("")}</ul>` : (recusada ? "" : '<p class="pc-mute">Os serviços desta OS não foram detalhados no sistema. Fale com a loja se quiser o detalhe.</p>'))
-      + (o.final_report ? `<div class="pc-solucao"><small>${recusada ? "Diagnóstico" : "Solução aplicada (laudo técnico)"}</small><p>${esc(o.final_report)}</p></div>` : "")
-      + (recusados.length ? `<p class="pc-recusados">Você recusou: ${recusados.map((i) => esc(desc(i)) + " (" + brl(i.value) + ")").join(", ")}</p>` : "")
-      + `<div class="pc-pago"><span>${recusada ? "Valor cobrado" : "Você pagou"}</span><b>${brl(pago)}</b>${!recusada && o.payment_method ? `<small>${esc(o.payment_method)}</small>` : ""}</div></section>`;
+    const entrada = quandoEt("Recebido") || o.entry_date;
+    const aval = quandoEt("Início de avaliação");
+    const passo = (n, ic, tit, data, corpo) => `<li class="pc-hpasso"><span class="pc-hnum" aria-hidden="true">${n}</span><div><h4><i class="fa-solid ${ic}" aria-hidden="true"></i> ${tit}${data ? `<time>${esc(data)}</time>` : ""}</h4>${corpo}</div></li>`;
+    const dh = (v) => (String(v || "").length > 10 ? dataHora(v) : dataBR(v));
+    const p1 = passo(1, "fa-comment-dots", "Motivo da visita", entrada ? "Entrada em " + dh(entrada) : "",
+      o.reported_issue ? `<p class="pc-relato">“${esc(o.reported_issue)}”</p><small class="pc-mute">Relato do cliente na abertura da OS</small>` : '<p class="pc-mute">O motivo não foi registrado na abertura da OS.</p>');
+    const p2 = passo(2, "fa-stethoscope", "Avaliação e diagnóstico", aval ? "Início em " + dataHora(aval) : "",
+      (diagTexto ? `<p>${esc(diagTexto)}</p>` : "")
+      + (diagExtras.length ? `<ul class="pc-feito-lista">${diagExtras.map((h) => li(String(h.description).trim(), h.date ? dataHora(h.date) : "", 0)).join("")}</ul>` : "")
+      + (!diagTexto && !diagExtras.length ? (recusada && o.final_report ? `<p>${esc(o.final_report)}</p>` : '<p class="pc-mute">A loja não registrou os testes da avaliação nesta OS.</p>') : ""));
+    const p3 = recusada
+      ? passo(3, "fa-ban", "Orçamento recusado", o.completion_date ? "Encerrada em " + dataBR(o.completion_date) : "",
+          recusados.length ? `<ul class="pc-feito-lista">${recusados.map((i) => li(desc(i), i.customer_decision_at ? "Recusado em " + dataHora(i.customer_decision_at) : "", num(i.value))).join("")}</ul>` : "")
+      : passo(3, "fa-screwdriver-wrench", "Serviços executados", exec ? "Em " + dh(exec) : "",
+          (servicos.length ? `<ul class="pc-feito-lista">${servicos.join("")}</ul>` : '<p class="pc-mute">Os serviços desta OS não foram detalhados no sistema. Fale com a loja se quiser o detalhe.</p>')
+          + (recusados.length ? `<p class="pc-recusados">Você recusou: ${recusados.map((i) => esc(desc(i)) + " (" + brl(i.value) + ")").join(", ")}</p>` : ""));
+    const entregue = quandoEt("Entregue") || o.delivery_date;
+    const p4 = recusada ? "" : passo(4, "fa-circle-check", "Solução e entrega", entregue ? "Entregue em " + dh(entregue) : "",
+      (o.final_report ? `<div class="pc-solucao"><small>Solução aplicada (laudo técnico)</small><p>${esc(o.final_report)}</p></div>` : "")
+      + `<div class="pc-pago"><span>Você pagou</span><b>${brl(pago)}</b>${o.payment_method ? `<small>${esc(o.payment_method)}</small>` : ""}</div>`);
+    return `<section class="pc-feito" aria-label="O que aconteceu nesta OS"><h3><i class="fa-solid fa-clipboard-list" aria-hidden="true"></i> O que aconteceu nesta OS</h3><ol class="pc-hist-passos">${p1}${p2}${p3}${p4}</ol>`
+      + (recusada ? `<div class="pc-pago"><span>Valor cobrado</span><b>${brl(0)}</b></div>` : "") + "</section>";
   }
   /* Corpo da OS, usado nas OS em andamento e, só leitura, nas do Histórico */
   function corpoOS(o, leitura) {
@@ -291,11 +309,11 @@
     const pend = !leitura && num(fb.pending_total) > 0;
     const msg = encodeURIComponent(`Olá! Sobre a ${o.number || "minha OS"}: `);
     return (leitura ? resumoFeito(o) : "") + linhaTempo(o)
-      + `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
+      + (leitura ? "" : `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
       + (!leitura && o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
       + (o.completion_date ? `<div><small>Finalizada</small><b>${esc(dataBR(o.completion_date))}</b></div>` : "")
       + (o.delivery_date ? `<div><small>Entregue</small><b>${esc(dataBR(o.delivery_date))}</b></div>` : "")
-      + (o.reported_issue ? `<div><small>Defeito relatado</small><b>${esc(o.reported_issue)}</b></div>` : "") + "</div>"
+      + (o.reported_issue ? `<div><small>Defeito relatado</small><b>${esc(o.reported_issue)}</b></div>` : "") + "</div>")
       + equipOS(o)
       + (!leitura && o.final_report ? `<p class="pc-laudo"><b>Laudo técnico:</b> ${esc(o.final_report)}</p>` : "")
       + (leitura ? "" : itensFinanceiros(o, false) + `<div class="pc-total"><span>Aprovado até agora</span><b>${brl(fb.approved_total)}</b></div>`)

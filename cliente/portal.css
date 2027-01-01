@@ -214,3 +214,28 @@ summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-off
 .pc-pago small { color: var(--mc-texto); }
 .pc-item > .pc-tag, .pc-item > .pc-incl { grid-column: 1 / -1; justify-self: start; }
 .pc-item > .pc-tag i { margin-right: 4px; }
+.pc-hist-passos { list-style: none; margin: 16px 0 0; padding: 0; }
+.pc-hpasso { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; padding-bottom: 20px; }
+.pc-hpasso:not(:last-child)::after { content: ""; position: absolute; left: 16px; top: 34px; bottom: 0; width: 2px; background: var(--mc-borda); }
+.pc-hnum { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--mc-azul); color: #fff; font-weight: 700; font-size: .9rem; }
+.pc-hpasso h4 { margin: 6px 0 6px; font-size: 1rem; color: var(--mc-tinta); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.pc-hpasso h4 i { color: var(--mc-azul); }
+.pc-hpasso h4 time { font-size: .82rem; font-weight: 400; color: var(--mc-texto); }
+.pc-hpasso p { margin: 0; color: var(--mc-tinta); line-height: 1.5; }
+.pc-hpasso .pc-feito-lista { margin-top: 4px; }
+.pc-hpasso .pc-feito-lista li:first-child { border-top: 0; padding-top: 4px; }
+.pc-relato { font-style: italic; font-size: 1.02rem; }
+.pc-hpasso > div > small.pc-mute { display: block; margin-top: 4px; font-size: .8rem; }
+.pc-feito > .pc-pago { margin-top: 0; }
+@media (max-width: 760px) {
+  .pc-hist-det { padding: 2px 8px 12px; margin-left: -8px; margin-right: -8px; }
+  .pc-feito { padding: 14px 12px; border-left-width: 4px; }
+  .pc-hpasso { grid-template-columns: 26px minmax(0, 1fr); gap: 10px; }
+  .pc-hnum { width: 26px; height: 26px; font-size: .8rem; }
+  .pc-hpasso:not(:last-child)::after { left: 12px; top: 26px; }
+  .pc-hpasso h4 { margin-top: 2px; }
+  .pc-feito-lista li { grid-template-columns: minmax(0, 1fr); }
+  .pc-hist-linha .ic { display: none; }
+  .pc-hist-linha { grid-template-columns: minmax(0, 1fr) auto; }
+  summary.pc-hist-linha { grid-template-columns: minmax(0, 1fr) auto auto; }
+}
