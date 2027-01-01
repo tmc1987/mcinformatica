@@ -109,7 +109,13 @@
 .pc-resumo b { display: block; font: 700 2.4rem/1.05 'Rajdhani', sans-serif; color: var(--mc-azul); }
 .pc-resumo span { color: var(--mc-texto); }
 .pc-hist { list-style: none; margin: 0; padding: 0; }
-.pc-hist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; padding: 16px 0; border-bottom: 1px solid var(--mc-borda); }
+.pc-hist li { padding: 16px 0; border-bottom: 1px solid var(--mc-borda); }
+.pc-hist-linha { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 16px; align-items: center; }
+summary.pc-hist-linha { grid-template-columns: auto minmax(0, 1fr) auto auto; cursor: pointer; list-style: none; }
+summary.pc-hist-linha::-webkit-details-marker { display: none; }
+summary.pc-hist-linha:focus-visible { outline: 2px solid var(--mc-azul); outline-offset: 4px; border-radius: 8px; }
+.pc-hist-os details[open] .pc-seta { transform: rotate(180deg); }
+.pc-hist-det { margin-top: 14px; padding: 4px 18px 18px; border: 1px solid var(--mc-borda); border-radius: 14px; background: var(--mc-fundo); }
 .pc-hist li:last-child { border-bottom: 0; }
 .pc-hist .ic { width: 44px; height: 44px; border-radius: 12px; background: var(--mc-azul-suave); color: var(--mc-azul); display: grid; place-items: center; }
 .pc-hist p { margin: 0; font-weight: 600; color: var(--mc-tinta); }

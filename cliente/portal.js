@@ -171,12 +171,12 @@
       return `<li class="${cl}"${cl === "atual" ? ' aria-current="step"' : ""}><span class="pt">${cl === "feito" ? "✓" : i + 1}</span>${esc(nomePasso(o, i))}${h}</li>`;
     }).join("") + "</ol>" + registro(o);
   }
-  function itensFinanceiros(o) {
+  function itensFinanceiros(o, leitura) {
     const fb = o.financial_breakdown || {};
     const itens = Array.isArray(fb.items) ? fb.items : [];
     if (!itens.length) return "";
     return '<div class="pc-itens">' + itens.map((i) => {
-      const pend = i.approval_status === "pending";
+      const pend = !leitura && i.approval_status === "pending";
       const hid = esc(i.history_id || i.id);
       const botoes = pend
         ? `<div class="pc-acoes"><button class="pc-bt ok" type="button" data-decidir="approved" data-os="${esc(o.id)}" data-item="${hid}">Aprovar</button><button class="pc-bt" type="button" data-decidir="rejected" data-os="${esc(o.id)}" data-item="${hid}">Recusar</button></div>`
@@ -258,25 +258,36 @@
   };
 
   let abrirTodas = false;
+  /* Corpo da OS, usado nas OS em andamento e, só leitura, nas do Histórico */
+  function corpoOS(o, leitura) {
+    const fb = o.financial_breakdown || {};
+    const pend = !leitura && num(fb.pending_total) > 0;
+    const msg = encodeURIComponent(`Olá! Sobre a ${o.number || "minha OS"}: `);
+    const fim = num(o.final_value) > 0 ? num(o.final_value) : num(fb.approved_total);
+    return linhaTempo(o)
+      + `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
+      + (!leitura && o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
+      + (o.completion_date ? `<div><small>Finalizada</small><b>${esc(dataBR(o.completion_date))}</b></div>` : "")
+      + (o.delivery_date ? `<div><small>Entregue</small><b>${esc(dataBR(o.delivery_date))}</b></div>` : "")
+      + (leitura && o.payment_method ? `<div><small>Pagamento</small><b>${esc(o.payment_method)}</b></div>` : "")
+      + (o.reported_issue ? `<div><small>Defeito relatado</small><b>${esc(o.reported_issue)}</b></div>` : "") + "</div>"
+      + equipOS(o)
+      + (o.final_report ? `<p class="pc-laudo"><b>Laudo técnico:</b> ${esc(o.final_report)}</p>` : "")
+      + itensFinanceiros(o, leitura)
+      + (leitura ? `<div class="pc-total"><span>${String(o.status).toLowerCase() === "recusada" ? "Valor cobrado" : "Valor final"}</span><b>${brl(String(o.status).toLowerCase() === "recusada" ? 0 : fim)}</b></div>`
+        : `<div class="pc-total"><span>Aprovado até agora</span><b>${brl(fb.approved_total)}</b></div>`)
+      + (pend ? `<p class="pc-aviso">Falta decidir ${brl(fb.pending_total)} em serviços. Aprove ou recuse cada item acima.</p>` : "")
+      + (leitura ? "" : `<div id="conf-${esc(o.id)}"></div>`)
+      + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta OS</a>`
+      + `<button class="pc-bt" type="button" data-anexos="${esc(o.id)}"><i class="fa-solid fa-images" aria-hidden="true"></i> Fotos e documentos</button></div><div class="pc-anexos" id="anx-${esc(o.id)}"></div>`;
+  }
   function cartaoOS(o) {
     const fb = o.financial_breakdown || {};
     const pend = num(fb.pending_total) > 0;
     const tag = pend ? '<span class="pc-tag warn"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Precisa da sua aprovação</span>' : `<span class="pc-tag">${esc(statusTexto(o))}</span>`;
-    const msg = encodeURIComponent(`Olá! Sobre a ${o.number || "minha OS"}: `);
     const aberta = pend || abrirTodas;
     return `<details class="pc-cartao pc-os"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>${esc(o.number)}</h2><p class="pc-mute">${esc(eqNome(o.equipment_id))}</p></div><span class="pc-osdir">${tag}<i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
-      + linhaTempo(o)
-      + `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
-      + (o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
-      + (o.reported_issue ? `<div><small>Defeito relatado</small><b>${esc(o.reported_issue)}</b></div>` : "") + "</div>"
-      + equipOS(o)
-      + (o.final_report ? `<p class="pc-laudo"><b>Laudo técnico:</b> ${esc(o.final_report)}</p>` : "")
-      + itensFinanceiros(o)
-      + `<div class="pc-total"><span>Aprovado até agora</span><b>${brl(fb.approved_total)}</b></div>`
-      + (pend ? `<p class="pc-aviso">Falta decidir ${brl(fb.pending_total)} em serviços. Aprove ou recuse cada item acima.</p>` : "")
-      + `<div id="conf-${esc(o.id)}"></div>`
-      + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta OS</a>`
-      + `<button class="pc-bt" type="button" data-anexos="${esc(o.id)}"><i class="fa-solid fa-images" aria-hidden="true"></i> Fotos e documentos</button></div><div class="pc-anexos" id="anx-${esc(o.id)}"></div></details>`;
+      + corpoOS(o, false) + "</details>";
   }
 
   /* Propostas de venda (venda direta, sem OS). Nunca vem custo nem fornecedor. */
@@ -459,12 +470,16 @@
     const valorOS = (o) => num(o.final_value || (o.financial_breakdown || {}).approved_total);
     const total = feitas.reduce((a, o) => a + valorOS(o), 0) + vendas.reduce((a, s) => a + num(s.total), 0);
     const linhas = [
-      ...feitas.map((o) => ({ os: true, dt: o.delivery_date || o.completion_date || o.entry_date, t: `${o.number} · ${eqNome(o.equipment_id)}`, s: `${String(o.status).toLowerCase() === "recusada" ? "Orçamento recusado" + (o.completion_date ? " em " + dataBR(o.completion_date) : "") : o.delivery_date ? "Entregue em " + dataBR(o.delivery_date) : "Encerrada"}${o.payment_method ? " · " + o.payment_method : ""}`, v: valorOS(o), d: o.final_report })),
+      ...feitas.map((o) => ({ os: o, dt: o.delivery_date || o.completion_date || o.entry_date, t: `${o.number} · ${eqNome(o.equipment_id)}`, s: `${String(o.status).toLowerCase() === "recusada" ? "Orçamento recusado" + (o.completion_date ? " em " + dataBR(o.completion_date) : "") : o.delivery_date ? "Entregue em " + dataBR(o.delivery_date) : "Encerrada"}${o.payment_method ? " · " + o.payment_method : ""}`, v: String(o.status).toLowerCase() === "recusada" ? 0 : valorOS(o) })),
       ...vendas.map((s) => ({ os: false, dt: s.date, t: (s.items || []).map((i) => i.description).filter(Boolean).join(", ") || "Compra na loja", s: `Compra em ${dataBR(s.date)}${s.payment_method ? " · " + s.payment_method : ""}`, v: num(s.total) }))
     ].sort((a, b) => String(b.dt || "").localeCompare(String(a.dt || "")));
     $("v-hi").innerHTML = `<div class="pc-resumo"><div class="pc-cartao"><b>${feitas.filter((o) => String(o.status).toLowerCase() !== "recusada").length}</b><span>serviços concluídos</span></div><div class="pc-cartao"><b>${brl(total)}</b><span>total pago em serviços e compras</span></div><div class="pc-cartao"><b>${eqs.length}</b><span>equipamentos cadastrados</span></div></div>`
-      + (linhas.length ? '<div class="pc-cartao"><ul class="pc-hist">' + linhas.map((l) =>
-        `<li><span class="ic" aria-hidden="true"><i class="fa-solid ${l.os ? "fa-screwdriver-wrench" : "fa-bag-shopping"}"></i></span><div><p>${esc(l.t)}</p><small>${esc(l.s)}${l.d ? "<br>" + esc(l.d) : ""}</small></div><span class="v">${brl(l.v)}</span></li>`).join("") + "</ul></div>"
+      + (linhas.length ? '<div class="pc-cartao"><ul class="pc-hist">' + linhas.map((l) => {
+        const linha = `<span class="ic" aria-hidden="true"><i class="fa-solid ${l.os ? "fa-screwdriver-wrench" : "fa-bag-shopping"}"></i></span><div><p>${esc(l.t)}</p><small>${esc(l.s)}</small></div><span class="v">${brl(l.v)}</span>`;
+        return l.os
+          ? `<li class="pc-hist-os"><details><summary class="pc-hist-linha">${linha}<i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></summary><div class="pc-hist-det">${corpoOS(l.os, true)}</div></details></li>`
+          : `<li><div class="pc-hist-linha">${linha}</div></li>`;
+      }).join("") + "</ul></div>"
         : '<div class="pc-cartao"><p>Seu histórico aparece aqui depois do primeiro atendimento.</p></div>');
   }
 
@@ -501,6 +516,10 @@
   document.querySelector(".pc-abas").addEventListener("keydown", (e) => {
     const ks = ["os", "eq", "pr", "hi"], cur = ks.findIndex((k) => $("t-" + k).getAttribute("aria-selected") === "true");
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = (cur + (e.key === "ArrowRight" ? 1 : ks.length - 1)) % ks.length; aba(ks[n]); $("t-" + ks[n]).focus(); }
+  });
+  $("v-hi").addEventListener("click", (e) => {
+    const anx = e.target.closest("[data-anexos]");
+    if (anx) carregarAnexos(anx.getAttribute("data-anexos"));
   });
   $("v-pr").addEventListener("change", (e) => {
     const cx = e.target.closest("[data-pritem]");
