@@ -345,11 +345,31 @@
       + (recusada ? `<div class="pc-pago"><span>Valor cobrado</span><b>${brl(0)}</b></div>` : "") + "</section>";
   }
   /* Corpo da OS, usado nas OS em andamento e, só leitura, nas do Histórico */
+  /* OS finalizada (Pronto para retirada): quadro no topo com a situação do pagamento registrada na finalização.
+     Aceita os campos payment_status / paid / is_paid / amount_paid / amount_due que a customer-api mandar.
+     Sem informação de pagamento, mostra só o valor total, sem dizer se foi pago. */
+  function prontoOS(o) {
+    if (!["concluida", "pronto_retirada", "pronta_retirada", "pronto"].includes(String(o.status || "").toLowerCase())) return "";
+    const fb = o.financial_breakdown || {};
+    const total = num(o.final_value || fb.final_total || fb.approved_total);
+    const st = String(o.payment_status || "").toLowerCase();
+    const pagoSim = o.paid === true || o.is_paid === true || /^(pago|paga|paid|quitad|recebid)/.test(st);
+    const temDevido = o.amount_due != null || o.balance_due != null;
+    const devido = num(o.amount_due != null ? o.amount_due : o.balance_due);
+    const pagoNao = o.paid === false || o.is_paid === false || /pendente|aberto|a_receber|aguardando|nao_pago|unpaid|pending/.test(st) || (temDevido && devido > 0);
+    const emAberto = temDevido ? devido : Math.max(total - num(o.amount_paid), 0);
+    const pag = pagoSim && !(temDevido && devido > 0)
+      ? `<p class="pc-pronto-pg ok"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Valor total já pago${total ? ": <b>" + brl(total) + "</b>" : ""}. É só retirar seu equipamento.</p>`
+      : pagoNao
+        ? `<p class="pc-pronto-pg warn"><i class="fa-solid fa-wallet" aria-hidden="true"></i> Valor em aberto para pagamento na retirada: <b>${brl(emAberto || total)}</b></p>`
+        : (total ? `<p class="pc-pronto-pg">Valor total do serviço: <b>${brl(total)}</b></p>` : "");
+    return `<section class="pc-pronto" aria-label="Pronto para retirada"><h3><i class="fa-solid fa-store" aria-hidden="true"></i> Equipamento pronto para retirada</h3>${eqNome(o.equipment_id) ? `<p class="pc-pronto-eq">${esc(eqNome(o.equipment_id))}</p>` : ""}${pag}</section>`;
+  }
   function corpoOS(o, leitura) {
     const fb = o.financial_breakdown || {};
     const pend = !leitura && num(fb.pending_total) > 0;
     const msg = encodeURIComponent(`Olá! Sobre a ${o.number || "minha OS"}: `);
-    return (leitura ? resumoFeito(o) : pecaOS(o)) + linhaTempo(o)
+    return (leitura ? resumoFeito(o) : prontoOS(o) + pecaOS(o)) + linhaTempo(o)
       + (leitura ? "" : `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
       + (!leitura && o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
       + (o.completion_date ? `<div><small>Finalizada</small><b>${esc(dataBR(o.completion_date))}</b></div>` : "")
