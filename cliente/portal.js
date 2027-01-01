@@ -66,7 +66,9 @@
     const r = await fetch(FN + rota, {
       method: opcoes.metodo || "GET",
       headers: Object.assign({ apikey: CFG.ANON_KEY, "Content-Type": "application/json" }, token ? { Authorization: "Bearer " + token } : {}),
-      body: opcoes.corpo ? JSON.stringify(opcoes.corpo) : undefined
+      body: opcoes.corpo ? JSON.stringify(opcoes.corpo) : undefined,
+      cache: "no-store",
+      signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.error || j.message || "Erro " + r.status), { status: r.status });
@@ -237,7 +239,7 @@
     alvo.querySelector("[data-confirmar]").focus();
   }
   async function enviarDecisao(os, item, decisao, botao) {
-    botao.disabled = true;
+    botao.disabled = true; enviando = true;
     const alvo = $("conf-" + os);
     const campo = $("mot-" + os), motivo = campo ? campo.value.trim().slice(0, 1000) : "";
     try {
@@ -249,7 +251,7 @@
     } catch (e) {
       tratarErro(e); botao.disabled = false;
       if (alvo) alvo.insertAdjacentHTML("beforeend", `<p class="pc-erro" role="alert">${esc(e.message || "Não foi possível registrar agora.")}</p>`);
-    }
+    } finally { enviando = false; }
   }
 
   /* ---------------- Configuração do equipamento ----------------
@@ -510,7 +512,7 @@
     t.aprovados.forEach((i) => { if (!aprovados.includes(i.id)) aprovados.push(i.id); });
     const recusados = itens.map((i) => i.id).filter((x) => !aprovados.includes(x));
     const campo = $("pmot-" + id), motivo = campo ? campo.value.trim().slice(0, 1000) : "";
-    botao.disabled = true;
+    botao.disabled = true; enviando = true;
     try {
       await api("/customer/proposals/" + encodeURIComponent(id) + "/decision", { metodo: "POST", corpo: Object.assign({ approvedItemIds: aprovados, rejectedItemIds: recusados }, motivo ? { reason: motivo } : {}) });
       delete forasProp[id]; delete modoProp[id];
@@ -521,7 +523,7 @@
       tratarErro(e); botao.disabled = false;
       const alvo = $("pconf-" + id);
       if (alvo) alvo.insertAdjacentHTML("beforeend", `<p class="pc-erro" role="alert">${esc(e.message || "Não foi possível registrar agora.")}</p>`);
-    }
+     } finally { enviando = false; }
   }
   function renderPropostas() {
     const props = Array.isArray(dados.proposals) ? dados.proposals.slice().sort((a, b) => String(b.date || "").localeCompare(String(a.date || ""))) : [];
@@ -639,14 +641,14 @@
   async function abrirPainel() {
     $("telaEntrada").classList.add("hide"); $("telaPainel").classList.remove("hide"); $("sair").classList.remove("hide");
     $("v-os").innerHTML = '<p class="pc-carreg">Carregando suas ordens de serviço…</p>';
-    try { dados = await api("/customer/home"); assinatura = JSON.stringify(dados); ultimaBusca = Date.now(); render(); }
+    try { dados = await api("/customer/home"); assinatura = JSON.stringify(dados); ultimaBusca = Date.now(); render(); marcarHora(); }
     catch (e) { tratarErro(e); $("v-os").innerHTML = '<div class="pc-cartao"><p>Não foi possível carregar seus dados agora. Tente de novo em instantes.</p></div>'; }
     window.scrollTo(0, 0);
   }
   /* Atualização automática: busca de novo a cada 30 s com a aba visível e quando o cliente volta pra aba.
      Só redesenha se algo mudou; mantém aba, cartões abertos, arquivos carregados e rolagem.
      Não atualiza com confirmação aberta, texto digitado ou logo depois de uma decisão. */
-  let ultimaBusca = 0, buscando = false, ultimaAcao = 0, assinatura = "";
+  let ultimaBusca = 0, buscando = false, ultimaAcao = 0, assinatura = "", enviando = false;
   const chaveDet = (d) => {
     const k = d.getAttribute("data-k");
     if (k) return k;
@@ -658,10 +660,15 @@
     const painel = $("telaPainel");
     if (!dados || painel.classList.contains("hide")) return true;
     if (Date.now() - ultimaAcao < 15000) return true;
-    if (painel.querySelector('[role="alertdialog"], button:disabled')) return true;
+    if (enviando || painel.querySelector('[role="alertdialog"]')) return true;
     const ativo = document.activeElement;
-    if (ativo && painel.contains(ativo) && /^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName)) return true;
-    return Array.prototype.some.call(painel.querySelectorAll("textarea, input[type=text]"), (c) => c.value.trim());
+    if (ativo && painel.contains(ativo) && (ativo.tagName === "TEXTAREA" || (ativo.tagName === "INPUT" && /^(text|search|tel|email|number)$/.test(ativo.type)))) return true;
+    return Array.prototype.some.call(painel.querySelectorAll("textarea"), (c) => c.value.trim());
+  }
+  function marcarHora() {
+    let el = $("pcAtual");
+    if (!el) { el = document.createElement("small"); el.id = "pcAtual"; el.className = "pc-atual"; el.setAttribute("aria-live", "off"); $("olaSub").insertAdjacentElement("afterend", el); }
+    el.textContent = "Atualizado às " + new Date().toLocaleTimeString("pt-BR");
   }
   async function atualizarSozinho() {
     if (buscando || document.hidden || ocupado()) return;
@@ -669,7 +676,8 @@
     try {
       const novo = await api("/customer/home");
       const ass = JSON.stringify(novo);
-      if (ass === assinatura || ocupado()) return;
+      if (ass === assinatura) { marcarHora(); return; }
+      if (ocupado()) return;
       const abertos = {}, anexos = {};
       document.querySelectorAll("#telaPainel details").forEach((d) => { const k = chaveDet(d); if (k) abertos[k] = d.open; });
       document.querySelectorAll('#telaPainel [id^="anx-"]').forEach((a) => { if (a.innerHTML.trim()) anexos[a.id] = a.innerHTML; });
@@ -678,7 +686,7 @@
       dados = novo; assinatura = ass; render();
       document.querySelectorAll("#telaPainel details").forEach((d) => { const k = chaveDet(d); if (k in abertos) d.open = abertos[k]; });
       Object.keys(anexos).forEach((id) => { const a = $(id); if (a) a.innerHTML = anexos[id]; });
-      window.scrollTo(0, y);
+      window.scrollTo(0, y); marcarHora();
       if (kFoco) { const f = document.querySelector(`[data-k="${CSS.escape(kFoco)}"] > summary`); if (f) f.focus({ preventScroll: true }); }
     } catch (e) { tratarErro(e); }
     finally { buscando = false; }

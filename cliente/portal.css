@@ -253,3 +253,4 @@ summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-off
 .pc-peca ul { margin: 0; padding-left: 18px; color: var(--mc-tinta); }
 .pc-peca li { margin: 3px 0; }
 .pc-peca p { margin: 8px 0 0; font-size: .9rem; color: var(--mc-texto); }
+.pc-atual { display: block; margin-top: 2px; font-size: .78rem; color: var(--mc-texto); opacity: .75; }
