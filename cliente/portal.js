@@ -271,7 +271,7 @@
     const feitos = itens.filter((i) => i.approval_status !== "rejected" && desc(i));
     const recusados = itens.filter((i) => i.approval_status === "rejected" && desc(i));
     const vistos = new Set(itens.map((i) => norm(desc(i))));
-    const extras = (Array.isArray(o.history) ? o.history : []).filter((h) => h.type !== "status" && String(h.description || "").trim() && !vistos.has(norm(h.description)));
+    const extras = (Array.isArray(o.history) ? o.history : []).filter((h) => h.type !== "status" && !/audit|approval|aprova[cç]/i.test(h.type || "") && String(h.description || "").trim() && !vistos.has(norm(h.description)));
     const ehDiag = (h) => /diagn|avalia|teste|an[aá]lise|obs|note|nota/i.test(h.type || "");
     const diagExtras = extras.filter(ehDiag), outros = extras.filter((h) => !ehDiag(h));
     const diagTexto = String(o.diagnosis || o.technical_diagnosis || o.initial_diagnosis || o.diagnostic || "").trim();
