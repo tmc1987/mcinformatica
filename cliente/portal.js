@@ -242,7 +242,7 @@
     const campo = $("mot-" + os), motivo = campo ? campo.value.trim().slice(0, 1000) : "";
     try {
       await api("/customer/service-orders/" + encodeURIComponent(os) + "/approval", { metodo: "POST", corpo: Object.assign({ decision: decisao, historyIds: [item] }, motivo ? { reason: motivo } : {}) });
-      dados = await api("/customer/home"); render();
+      dados = await api("/customer/home"); assinatura = JSON.stringify(dados); ultimaAcao = Date.now(); render();
       const novo = $("conf-" + os);
       if (novo && novo.closest("details")) novo.closest("details").open = true;
       if (novo) novo.innerHTML = `<p class="pc-aviso" role="status">${decisao === "approved" ? "Serviço aprovado. A loja já foi avisada." : "Serviço recusado. A loja já foi avisada."}</p>`;
@@ -366,7 +366,7 @@
     const pend = num(fb.pending_total) > 0;
     const tag = pend ? '<span class="pc-tag warn"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> Precisa da sua aprovação</span>' : `<span class="pc-tag">${esc(statusTexto(o))}</span>`;
     const aberta = pend || abrirTodas;
-    return `<details class="pc-cartao pc-os"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>${esc(o.number)}</h2><p class="pc-mute">${esc(eqNome(o.equipment_id))}</p></div><span class="pc-osdir">${tag}<i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
+    return `<details class="pc-cartao pc-os" data-k="os-${esc(o.id)}"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>${esc(o.number)}</h2><p class="pc-mute">${esc(eqNome(o.equipment_id))}</p></div><span class="pc-osdir">${tag}<i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
       + corpoOS(o, false) + "</details>";
   }
 
@@ -458,7 +458,7 @@
       return `<div class="pc-item${tirado && (modo === "escolher" || modo === "incluir") ? " pc-fora" : ""}"><p>${esc(i.description)}<br><small>${esc(num(i.quantity))} × ${brl(i.unit_price)}</small>${infoItem(i)}</p><p class="v">${brl(valorItem(i))}</p>${marca}</div>`;
     };
 
-    return `<details class="pc-cartao pc-os"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>Proposta ${esc(p.number || "")}</h2><p class="pc-mute">${esc(dataBR(p.date))}</p></div><span class="pc-osdir"><span class="pc-tag ${tom}">${esc(rot)}</span><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
+    return `<details class="pc-cartao pc-os" data-k="pr-${esc(p.id)}"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>Proposta ${esc(p.number || "")}</h2><p class="pc-mute">${esc(dataBR(p.date))}</p></div><span class="pc-osdir"><span class="pc-tag ${tom}">${esc(rot)}</span><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
       + (info.length ? '<div class="pc-meta">' + info.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("") + "</div>" : "")
       + (decide && !jaAprovou && itens.length > 1 ? `<div class="pc-modos" role="group" aria-label="Como ver a proposta"><button type="button" data-prmodo="completa" data-prop="${pid}" aria-pressed="${modo === "completa"}">Proposta completa</button><button type="button" data-prmodo="escolher" data-prop="${pid}" aria-pressed="${modo === "escolher"}">Escolher itens</button></div>`
         + (modo === "escolher" ? '<p class="pc-mute pc-dica">Desmarque o que você não quer agora. O total e as parcelas mudam na hora.</p>' : "") : "")
@@ -514,7 +514,7 @@
     try {
       await api("/customer/proposals/" + encodeURIComponent(id) + "/decision", { metodo: "POST", corpo: Object.assign({ approvedItemIds: aprovados, rejectedItemIds: recusados }, motivo ? { reason: motivo } : {}) });
       delete forasProp[id]; delete modoProp[id];
-      dados = await api("/customer/home"); render(); aba("pr");
+      dados = await api("/customer/home"); assinatura = JSON.stringify(dados); ultimaAcao = Date.now(); render(); aba("pr");
       const novo = $("pconf-" + id) || $("v-pr");
       novo.insertAdjacentHTML("afterbegin", `<p class="pc-aviso" role="status">${decisao === "approved" && t.aprovados.length ? "Itens incluídos no pedido. A loja já foi avisada." : decisao === "approved" ? "Pedido enviado. A loja já foi avisada e vai combinar o pagamento e a entrega com você." : "Proposta recusada. A loja já foi avisada."}</p>`);
     } catch (e) {
@@ -545,7 +545,7 @@
     const msg = encodeURIComponent(`Olá! Sobre a minha compra de ${dataBR(s.date)}: `);
     const pagto = String(s.payment_method || "").trim();
     const desc = num(s.discount);
-    return `<details class="pc-cartao pc-os"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>${esc(titulo || "Compra na loja")}</h2><p class="pc-mute">${esc(dataBR(s.date))}${s.proposal_number ? " · da proposta " + esc(s.proposal_number) : ""}</p></div><span class="pc-osdir">${st ? `<span class="pc-tag ${st[1]}">${esc(st[0])}</span>` : ""}<b class="pc-cvalor">${brl(s.total)}</b><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
+    return `<details class="pc-cartao pc-os" data-k="co-${esc(s.id)}"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>${esc(titulo || "Compra na loja")}</h2><p class="pc-mute">${esc(dataBR(s.date))}${s.proposal_number ? " · da proposta " + esc(s.proposal_number) : ""}</p></div><span class="pc-osdir">${st ? `<span class="pc-tag ${st[1]}">${esc(st[0])}</span>` : ""}<b class="pc-cvalor">${brl(s.total)}</b><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
       + (itens.length ? '<div class="pc-itens">' + itens.map((i) => `<div class="pc-item"><p>${esc(i.description)}<br><small>${esc(num(i.quantity) || 1)} × ${brl(i.unit_price)}</small>${infoItem(i)}</p><p class="v">${brl(num(i.total) || num(i.quantity || 1) * num(i.unit_price))}</p></div>`).join("") + "</div>" : "")
       + (desc > 0 ? `<div class="pc-total"><span>Desconto</span><b>− ${brl(desc)}</b></div>` : "")
       + `<div class="pc-total"><span>Total da compra</span><b>${brl(s.total)}</b></div>`
@@ -619,7 +619,7 @@
       + (linhas.length ? '<div class="pc-cartao"><ul class="pc-hist">' + linhas.map((l) => {
         const linha = `<span class="ic" aria-hidden="true"><i class="fa-solid ${l.os ? "fa-screwdriver-wrench" : "fa-bag-shopping"}"></i></span><div><p>${esc(l.t)}</p><small>${esc(l.s)}</small></div><span class="v">${brl(l.v)}</span>`;
         return l.os
-          ? `<li class="pc-hist-os"><details><summary class="pc-hist-linha">${linha}<i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></summary><div class="pc-hist-det">${corpoOS(l.os, true)}</div></details></li>`
+          ? `<li class="pc-hist-os"><details data-k="hi-${esc(l.os.id)}"><summary class="pc-hist-linha">${linha}<i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></summary><div class="pc-hist-det">${corpoOS(l.os, true)}</div></details></li>`
           : `<li><div class="pc-hist-linha">${linha}</div></li>`;
       }).join("") + "</ul></div>"
         : '<div class="pc-cartao"><p>Suas ordens de serviço encerradas aparecem aqui. As compras ficam na aba Compras.</p></div>');
@@ -639,10 +639,54 @@
   async function abrirPainel() {
     $("telaEntrada").classList.add("hide"); $("telaPainel").classList.remove("hide"); $("sair").classList.remove("hide");
     $("v-os").innerHTML = '<p class="pc-carreg">Carregando suas ordens de serviço…</p>';
-    try { dados = await api("/customer/home"); render(); }
+    try { dados = await api("/customer/home"); assinatura = JSON.stringify(dados); ultimaBusca = Date.now(); render(); }
     catch (e) { tratarErro(e); $("v-os").innerHTML = '<div class="pc-cartao"><p>Não foi possível carregar seus dados agora. Tente de novo em instantes.</p></div>'; }
     window.scrollTo(0, 0);
   }
+  /* Atualização automática: busca de novo a cada 30 s com a aba visível e quando o cliente volta pra aba.
+     Só redesenha se algo mudou; mantém aba, cartões abertos, arquivos carregados e rolagem.
+     Não atualiza com confirmação aberta, texto digitado ou logo depois de uma decisão. */
+  let ultimaBusca = 0, buscando = false, ultimaAcao = 0, assinatura = "";
+  const chaveDet = (d) => {
+    const k = d.getAttribute("data-k");
+    if (k) return k;
+    const pai = d.parentElement && d.parentElement.closest("[data-k]");
+    if (!pai) return "";
+    return pai.getAttribute("data-k") + ":" + Array.prototype.indexOf.call(pai.querySelectorAll("details"), d);
+  };
+  function ocupado() {
+    const painel = $("telaPainel");
+    if (!dados || painel.classList.contains("hide")) return true;
+    if (Date.now() - ultimaAcao < 15000) return true;
+    if (painel.querySelector('[role="alertdialog"], button:disabled')) return true;
+    const ativo = document.activeElement;
+    if (ativo && painel.contains(ativo) && /^(INPUT|TEXTAREA|SELECT)$/.test(ativo.tagName)) return true;
+    return Array.prototype.some.call(painel.querySelectorAll("textarea, input[type=text]"), (c) => c.value.trim());
+  }
+  async function atualizarSozinho() {
+    if (buscando || document.hidden || ocupado()) return;
+    buscando = true; ultimaBusca = Date.now();
+    try {
+      const novo = await api("/customer/home");
+      const ass = JSON.stringify(novo);
+      if (ass === assinatura || ocupado()) return;
+      const abertos = {}, anexos = {};
+      document.querySelectorAll("#telaPainel details").forEach((d) => { const k = chaveDet(d); if (k) abertos[k] = d.open; });
+      document.querySelectorAll('#telaPainel [id^="anx-"]').forEach((a) => { if (a.innerHTML.trim()) anexos[a.id] = a.innerHTML; });
+      const y = window.scrollY, foco = document.activeElement && document.activeElement.closest("[data-k]");
+      const kFoco = foco ? foco.getAttribute("data-k") : "";
+      dados = novo; assinatura = ass; render();
+      document.querySelectorAll("#telaPainel details").forEach((d) => { const k = chaveDet(d); if (k in abertos) d.open = abertos[k]; });
+      Object.keys(anexos).forEach((id) => { const a = $(id); if (a) a.innerHTML = anexos[id]; });
+      window.scrollTo(0, y);
+      if (kFoco) { const f = document.querySelector(`[data-k="${CSS.escape(kFoco)}"] > summary`); if (f) f.focus({ preventScroll: true }); }
+    } catch (e) { tratarErro(e); }
+    finally { buscando = false; }
+  }
+  setInterval(atualizarSozinho, 30000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - ultimaBusca > 5000) atualizarSozinho(); });
+  addEventListener("focus", () => { if (Date.now() - ultimaBusca > 5000) atualizarSozinho(); });
+
   function tratarErro(e) { if (e && (e.status === 401 || e.status === 403)) sair(); }
   function sair() {
     limparSessao(); dados = null;
