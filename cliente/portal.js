@@ -110,6 +110,12 @@
     return esperando + (pz ? `<small class="pc-prazo"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Prazo de entrega: ${esc(pz)}</small>` : "")
       + (a || nota ? `<small class="pc-andam">${a ? `<span class="pc-tag ${a[1]}">${esc(a[0])}</span>` : ""}${nota ? " " + esc(nota) : ""}${i.fulfillment_updated_at ? ` <span class="pc-mute">· atualizado em ${esc(dataHora(i.fulfillment_updated_at))}</span>` : ""}</small>` : "");
   }
+  /* Descrição do item sem prefixos internos ("Venda/peca para aprovacao:") e sem disponibilidade/previsão,
+     que já aparecem no aviso de peça e na etiqueta de previsão. */
+  function descLimpa(d) {
+    return String(d || "").replace(/^\s*venda\s*\/\s*pe[cç]a(\s+para\s+aprova[cç][aã]o)?\s*:\s*/i, "")
+      .replace(/\s*[.;-]?\s*disponibilidade\s*:[^.]*\.?/i, "").replace(/\s*[.;-]?\s*previs[aã]o de chegada\s*:?\s*\d{2}\/\d{2}\/\d{4}\.?/i, "").trim() || String(d || "");
+  }
   /* Peça da OS: aviso em destaque por peça aprovada com previsão de chegada.
      Recebida = linha do histórico com legacy_source "part-receipt:<id do item>". */
   function pecaOS(o) {
@@ -222,7 +228,8 @@
       const botoes = pend
         ? `<div class="pc-acoes"><button class="pc-bt ok" type="button" data-decidir="approved" data-os="${esc(o.id)}" data-item="${hid}">Aprovar</button><button class="pc-bt" type="button" data-decidir="rejected" data-os="${esc(o.id)}" data-item="${hid}">Recusar</button></div>`
         : "";
-      return `<div class="pc-item"><p>${esc(i.description)}<br><small>${esc(i.approval_status_label || "")}${i.customer_decision_at ? " em " + esc(dataHora(i.customer_decision_at)) : ""}</small></p><p class="v">${brl(i.value)}</p>${botoes}</div>`;
+      const prev = (String(i.description || "").match(/previs[aã]o de chegada:?\s*(\d{2}\/\d{2}\/\d{4})/i) || [])[1];
+      return `<div class="pc-item"><p>${esc(descLimpa(i.description))}${prev && !i.expected_date ? `<br><small class="pc-andam"><span class="pc-tag warn">Previsão de chegada ${esc(prev)}</span></small>` : ""}${infoItem(i)}<br><small>${esc(i.approval_status_label || "")}${i.customer_decision_at ? " em " + esc(dataHora(i.customer_decision_at)) : ""}</small></p><p class="v">${brl(i.value)}</p>${botoes}</div>`;
     }).join("") + "</div>";
   }
 
@@ -369,7 +376,7 @@
     const fb = o.financial_breakdown || {};
     const pend = !leitura && num(fb.pending_total) > 0;
     const msg = encodeURIComponent(`Olá! Sobre a ${o.number || "minha OS"}: `);
-    return (leitura ? resumoFeito(o) : prontoOS(o) + pecaOS(o)) + linhaTempo(o)
+    return (leitura ? resumoFeito(o) : prontoOS(o) + pecaOS(o)) + blocoArquivos(o, leitura) + linhaTempo(o)
       + (leitura ? "" : `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
       + (!leitura && o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
       + (o.completion_date ? `<div><small>Finalizada</small><b>${esc(dataBR(o.completion_date))}</b></div>` : "")
@@ -381,7 +388,7 @@
       + (pend ? `<p class="pc-aviso">Falta decidir ${brl(fb.pending_total)} em serviços. Aprove ou recuse cada item acima.</p>` : "")
       + (leitura ? "" : `<div id="conf-${esc(o.id)}"></div>`)
       + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta OS</a>`
-      + `<button class="pc-bt" type="button" data-anexos="${esc(o.id)}"><i class="fa-solid fa-images" aria-hidden="true"></i> Fotos e documentos</button></div><div class="pc-anexos" id="anx-${esc(o.id)}"></div>`;
+      + "</div>";
   }
   function cartaoOS(o) {
     const fb = o.financial_breakdown || {};
@@ -644,24 +651,108 @@
           ? `<li class="pc-hist-os"><details data-k="hi-${esc(l.os.id)}"><summary class="pc-hist-linha">${linha}<i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></summary><div class="pc-hist-det">${corpoOS(l.os, true)}</div></details></li>`
           : `<li><div class="pc-hist-linha">${linha}</div></li>`;
       }).join("") + "</ul></div>"
-        : '<div class="pc-cartao"><p>Suas ordens de serviço encerradas aparecem aqui. As compras ficam na aba Compras.</p></div>');
+        : '<div class="pc-cartao"><p>Suas ordens de serviço encerradas aparecem aqui. As compras ficam na aba Compras.</p></div>');    selosNovos(); setTimeout(observarVistos, 0);
   }
 
-  async function carregarAnexos(id) {
+  /* Fotos, vídeos e documentos da OS.
+     O link pode vir relativo, com endereço interno ou http; sempre vira https no domínio da API.
+     Arquivo novo (ainda não visto pelo cliente neste aparelho) ganha selo "Novo". */
+  const anexosCache = {};
+  const chaveVistos = () => { const c = ((dados || {}).viewer || {}).client || {}; return "mc_vistos_" + (c.id || c.cellphone || c.phone || "cliente"); };
+  const vistos = () => { try { return new Set(JSON.parse(localStorage.getItem(chaveVistos()) || "[]")); } catch { return new Set(); } };
+  const marcarVistos = (ids) => { const v = vistos(); ids.forEach((x) => v.add(x)); try { localStorage.setItem(chaveVistos(), JSON.stringify([...v].slice(-500))); } catch { /* sem espaço */ } };
+  function urlArquivo(a) {
+    let u = String(a.url || a.signed_url || a.signedUrl || a.signedURL || a.public_url || "").trim();
+    if (!u) return "";
+    if (u.startsWith("/")) u = API + (u.startsWith("/storage/") ? "" : "/storage/v1") + u;
+    try {
+      const x = new URL(u), base = new URL(API);
+      if (x.host !== base.host) { x.protocol = base.protocol; x.host = base.host; x.port = ""; }
+      x.protocol = "https:";
+      return x.origin === base.origin ? x.toString() : "";
+    } catch { return ""; }
+  }
+  const idArquivo = (a) => String(a.id || a.storage_path || a.path || urlArquivo(a).split("?")[0]);
+  const tipoArquivo = (a) => {
+    const t = String(a.mime_type || a.mimetype || a.content_type || a.file_type || a.type || "").toLowerCase();
+    const n = String(a.original_name || a.file_name || a.name || urlArquivo(a).split("?")[0]).toLowerCase();
+    if (t.startsWith("image") || /\.(jpe?g|png|gif|webp|heic|bmp)$/.test(n)) return "img";
+    if (t.startsWith("video") || /\.(mp4|webm|mov|m4v|3gp|mkv)$/.test(n)) return "video";
+    return "doc";
+  };
+  function listaArquivos(lista) {
+    const v = vistos();
+    return '<div class="pc-arq-grade">' + lista.map((a) => {
+      const u = esc(urlArquivo(a)), nome = esc(a.caption || a.original_name || a.file_name || "Arquivo"), t = tipoArquivo(a);
+      const novo = !v.has(idArquivo(a)) ? '<span class="pc-tag warn pc-novo">Novo</span>' : "";
+      const quando = a.created_at ? `<small>${esc(dataHora(a.created_at))}</small>` : "";
+      const midia = t === "img" ? `<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${nome}" loading="lazy"></a>`
+        : t === "video" ? `<video src="${u}" controls preload="metadata"></video>`
+        : `<a class="pc-arq-doc" href="${u}" target="_blank" rel="noopener"><i class="fa-solid fa-file-lines" aria-hidden="true"></i></a>`;
+      return `<figure class="pc-arq-item">${midia}<figcaption>${novo}<a href="${u}" target="_blank" rel="noopener">${nome}</a>${quando}</figcaption></figure>`;
+    }).join("") + "</div>";
+  }
+  function blocoArquivos(o, leitura) {
+    const id = esc(o.id), lista = anexosCache[o.id];
+    const qtd = lista ? lista.length : num(o.attachments_count);
+    const novos = lista ? lista.filter((a) => !vistos().has(idArquivo(a))).length : 0;
+    const corpo = lista ? (lista.length ? listaArquivos(lista) : '<p class="pc-mute">Nenhuma foto, vídeo ou documento nesta OS ainda.</p>')
+      : leitura ? `<button class="pc-bt" type="button" data-anexos="${id}"><i class="fa-solid fa-images" aria-hidden="true"></i> Ver fotos, vídeos e documentos</button>`
+      : '<p class="pc-mute">Carregando…</p>';
+    return `<section class="pc-arq${novos ? " tem-novo" : ""}" data-arq="${id}" aria-label="Fotos, vídeos e documentos"><h3><i class="fa-solid fa-images" aria-hidden="true"></i> Fotos, vídeos e documentos${qtd ? ` <span class="pc-arq-qtd">${qtd}</span>` : ""}</h3>`
+      + (novos ? `<p class="pc-arq-aviso"><i class="fa-solid fa-bell" aria-hidden="true"></i> A loja incluiu ${novos} ${novos === 1 ? "arquivo novo" : "arquivos novos"} nesta OS.</p>` : "")
+      + `<div class="pc-anexos" id="anx-${id}">${corpo}</div></section>`;
+  }
+  function selosNovos() {
+    (dados && Array.isArray(dados.serviceOrders) ? dados.serviceOrders : []).forEach((o) => {
+      const lista = anexosCache[o.id], card = document.querySelector(`[data-k="os-${CSS.escape(o.id)}"] > summary .pc-osdir`);
+      if (!card) return;
+      const n = lista ? lista.filter((a) => !vistos().has(idArquivo(a))).length : 0;
+      let selo = card.querySelector(".pc-novo-os");
+      if (n && !selo) { card.insertAdjacentHTML("afterbegin", '<span class="pc-tag warn pc-novo-os"><i class="fa-solid fa-images" aria-hidden="true"></i> Arquivo novo</span>'); }
+      if (!n && selo) selo.remove();
+    });
+  }
+  function redesenharArquivos(id) {
+    const o = ((dados || {}).serviceOrders || []).find((x) => x.id === id);
+    document.querySelectorAll(`[data-arq="${CSS.escape(id)}"]`).forEach((sec) => {
+      if (o) sec.outerHTML = blocoArquivos(o, !!sec.closest("#v-hi"));
+    });
+    selosNovos(); observarVistos();
+  }
+  async function carregarAnexos(id, silencioso) {
     const alvo = $("anx-" + id);
-    if (!alvo) return;
-    alvo.textContent = "Carregando…";
+    if (alvo && !silencioso && !anexosCache[id]) alvo.textContent = "Carregando…";
     try {
       const j = await api("/customer/service-orders/" + encodeURIComponent(id) + "/attachments");
-      const lista = (j.attachments || []).filter((a) => /^https:\/\//.test(String(a.url || "")));
-      alvo.innerHTML = lista.length ? lista.map((a) => `<a class="pc-bt" href="${esc(a.url)}" target="_blank" rel="noopener"><i class="fa-solid fa-file" aria-hidden="true"></i> ${esc(a.caption || a.original_name || "Arquivo")}</a>`).join("") : "Nenhum arquivo nesta OS.";
-    } catch (e) { tratarErro(e); alvo.textContent = "Não foi possível carregar os arquivos agora."; }
+      const lista = (j.attachments || []).filter((a) => urlArquivo(a));
+      const antes = JSON.stringify((anexosCache[id] || []).map(idArquivo));
+      anexosCache[id] = lista;
+      if (!silencioso || antes !== JSON.stringify(lista.map(idArquivo))) redesenharArquivos(id);
+    } catch (e) { tratarErro(e); if (alvo && !silencioso) alvo.textContent = "Não foi possível carregar os arquivos agora."; }
+  }
+  function carregarArquivosAtivos(silencioso) {
+    (Array.isArray((dados || {}).serviceOrders) ? dados.serviceOrders : []).filter((o) => !encerrada(o)).forEach((o) => carregarAnexos(o.id, silencioso));
+  }
+  /* Marca como vistos os arquivos que ficaram 2 s na tela com a OS aberta */
+  let obsVistos = null;
+  function observarVistos() {
+    if (!("IntersectionObserver" in window)) return;
+    if (obsVistos) obsVistos.disconnect();
+    const timers = new Map();
+    obsVistos = new IntersectionObserver((ents) => ents.forEach((en) => {
+      const id = en.target.getAttribute("data-arq");
+      if (en.isIntersecting && !document.hidden) {
+        timers.set(id, setTimeout(() => { const l = anexosCache[id]; if (l && l.length) { marcarVistos(l.map(idArquivo)); setTimeout(() => redesenharArquivos(id), 8000); } }, 2000));
+      } else { clearTimeout(timers.get(id)); }
+    }), { threshold: 0.4 });
+    document.querySelectorAll(".pc-arq.tem-novo").forEach((sec) => { if (sec.offsetParent) obsVistos.observe(sec); });
   }
 
   async function abrirPainel() {
     $("telaEntrada").classList.add("hide"); $("telaPainel").classList.remove("hide"); $("sair").classList.remove("hide");
     $("v-os").innerHTML = '<p class="pc-carreg">Carregando suas ordens de serviço…</p>';
-    try { dados = await api("/customer/home"); assinatura = JSON.stringify(dados); ultimaBusca = Date.now(); render(); marcarHora(); }
+    try { dados = await api("/customer/home"); assinatura = JSON.stringify(dados); ultimaBusca = Date.now(); render(); marcarHora(); carregarArquivosAtivos(false); }
     catch (e) { tratarErro(e); $("v-os").innerHTML = '<div class="pc-cartao"><p>Não foi possível carregar seus dados agora. Tente de novo em instantes.</p></div>'; }
     window.scrollTo(0, 0);
   }
@@ -696,16 +787,15 @@
     try {
       const novo = await api("/customer/home");
       const ass = JSON.stringify(novo);
+      carregarArquivosAtivos(true);
       if (ass === assinatura) { marcarHora(); return; }
       if (ocupado()) return;
       const abertos = {}, anexos = {};
       document.querySelectorAll("#telaPainel details").forEach((d) => { const k = chaveDet(d); if (k) abertos[k] = d.open; });
-      document.querySelectorAll('#telaPainel [id^="anx-"]').forEach((a) => { if (a.innerHTML.trim()) anexos[a.id] = a.innerHTML; });
       const y = window.scrollY, foco = document.activeElement && document.activeElement.closest("[data-k]");
       const kFoco = foco ? foco.getAttribute("data-k") : "";
       dados = novo; assinatura = ass; render();
       document.querySelectorAll("#telaPainel details").forEach((d) => { const k = chaveDet(d); if (k in abertos) d.open = abertos[k]; });
-      Object.keys(anexos).forEach((id) => { const a = $(id); if (a) a.innerHTML = anexos[id]; });
       window.scrollTo(0, y); marcarHora();
       if (kFoco) { const f = document.querySelector(`[data-k="${CSS.escape(kFoco)}"] > summary`); if (f) f.focus({ preventScroll: true }); }
     } catch (e) { tratarErro(e); }
@@ -768,6 +858,8 @@
     if (canc) { const a = $("conf-" + canc.dataset.cancelar); if (a) a.innerHTML = ""; }
   });
   $("sair").addEventListener("click", sair);
+  document.addEventListener("toggle", (e) => { if (e.target.matches && e.target.matches("details")) observarVistos(); }, true);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) observarVistos(); });
 
   // Comportamentos do site (cabeçalho, menu e links de WhatsApp)
   const header = $("header");

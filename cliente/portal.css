@@ -264,3 +264,17 @@ summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-off
 .pc-pronto-pg.warn i { color: #b7791f; }
 .pc-pronto-pg b { font-size: 1.05rem; }
 .pc-pronto-eq { margin: -4px 0 10px 30px; font-size: .9rem; color: var(--mc-texto); }
+.pc-arq { margin: 14px 0 6px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--mc-borda, #dfe6ee); background: #f7fafd; }
+.pc-arq.tem-novo { border-color: #f3c46a; background: #fffaf0; }
+.pc-arq h3 { margin: 0 0 8px; font-size: 1.02rem; display: flex; align-items: center; gap: 8px; color: var(--mc-tinta); }
+.pc-arq-qtd { min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #1f6fbf; color: #fff; font-size: .78rem; text-align: center; }
+.pc-arq-aviso { margin: 0 0 10px; font-weight: 600; color: #8a5a00; }
+.pc-arq-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.pc-arq-item { margin: 0; background: #fff; border: 1px solid #e3e9f0; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+.pc-arq-item img, .pc-arq-item video { width: 100%; height: 120px; object-fit: cover; display: block; background: #0b1220; }
+.pc-arq-doc { height: 120px; display: flex; align-items: center; justify-content: center; font-size: 2.2rem; color: #1f6fbf; }
+.pc-arq-item figcaption { padding: 6px 8px; font-size: .82rem; display: flex; flex-direction: column; gap: 2px; word-break: break-word; }
+.pc-arq-item figcaption small { color: var(--mc-texto); opacity: .8; }
+.pc-novo { align-self: flex-start; font-size: .72rem; padding: 1px 7px; }
+.pc-novo-os { margin-right: 6px; }
+.pc-arq .pc-anexos { display: block; margin-top: 0; }
