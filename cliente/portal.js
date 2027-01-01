@@ -490,6 +490,37 @@
       : '<div class="pc-cartao"><p>Quando a loja montar uma proposta de venda pra você, como uma peça ou um computador novo, ela aparece aqui.</p></div>';
   }
 
+  /* Compras: as vendas do próprio cliente, inclusive as geradas quando ele aprova uma proposta.
+     Nunca vem custo nem fornecedor. */
+  const STATUS_VENDA = (s) => {
+    const st = String(s.status || s.payment_status || "").toLowerCase();
+    if (/cancel/.test(st)) return ["Cancelada", ""];
+    if (/aguard|pendente|aberta|a_receber|parcial/.test(st)) return ["Aguardando pagamento", "warn"];
+    if (/pag|conclu|finaliz|receb|quitad/.test(st)) return ["Pago", "ok"];
+    return null;
+  };
+  function cartaoCompra(s, aberta) {
+    const itens = Array.isArray(s.items) ? s.items : [];
+    const st = STATUS_VENDA(s);
+    const titulo = itens.length === 1 ? itens[0].description : `Compra de ${itens.length || ""} ${itens.length === 1 ? "item" : "itens"}`.replace("  ", " ");
+    const msg = encodeURIComponent(`Olá! Sobre a minha compra de ${dataBR(s.date)}: `);
+    const pagto = String(s.payment_method || "").trim();
+    const desc = num(s.discount);
+    return `<details class="pc-cartao pc-os"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>${esc(titulo || "Compra na loja")}</h2><p class="pc-mute">${esc(dataBR(s.date))}${s.proposal_number ? " · da proposta " + esc(s.proposal_number) : ""}</p></div><span class="pc-osdir">${st ? `<span class="pc-tag ${st[1]}">${esc(st[0])}</span>` : ""}<b class="pc-cvalor">${brl(s.total)}</b><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
+      + (itens.length ? '<div class="pc-itens">' + itens.map((i) => `<div class="pc-item"><p>${esc(i.description)}<br><small>${esc(num(i.quantity) || 1)} × ${brl(i.unit_price)}</small></p><p class="v">${brl(num(i.total) || num(i.quantity || 1) * num(i.unit_price))}</p></div>`).join("") + "</div>" : "")
+      + (desc > 0 ? `<div class="pc-total"><span>Desconto</span><b>− ${brl(desc)}</b></div>` : "")
+      + `<div class="pc-total"><span>Total da compra</span><b>${brl(s.total)}</b></div>`
+      + `<div class="pc-meta"><div><small>Data</small><b>${esc(dataBR(s.date))}</b></div>${pagto ? `<div><small>Pagamento</small><b>${esc(pagto)}</b></div>` : ""}${st ? `<div><small>Situação</small><b>${esc(st[0])}</b></div>` : ""}</div>`
+      + (st && st[1] === "warn" ? '<p class="pc-aviso">A loja vai combinar o pagamento e a entrega com você.</p>' : "")
+      + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta compra</a></div></details>`;
+  }
+  function renderCompras() {
+    const vendas = (Array.isArray(dados.sales) ? dados.sales.slice() : []).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+    $("v-co").innerHTML = vendas.length
+      ? vendas.map((s, i) => { const st = STATUS_VENDA(s); return cartaoCompra(s, (st && st[1] === "warn") || (i === 0 && vendas.length === 1)); }).join("")
+      : '<div class="pc-cartao"><p>Quando você comprar na loja ou aprovar uma proposta, a compra aparece aqui.</p></div>';
+  }
+
   /* Equipamento vinculado à OS, como o MC Tech mostra na tela da OS (nunca a senha) */
   function equipOS(o) {
     const e = eqDe(o.equipment_id);
@@ -536,14 +567,14 @@
       : '<div class="pc-cartao"><p>Nenhum equipamento cadastrado ainda.</p></div>';
 
     renderPropostas();
+    renderCompras();
 
     const feitas = ordens.filter(encerrada);
     const vendas = Array.isArray(dados.sales) ? dados.sales : [];
     const valorOS = (o) => num(o.final_value || (o.financial_breakdown || {}).approved_total);
-    const total = feitas.reduce((a, o) => a + valorOS(o), 0) + vendas.reduce((a, s) => a + num(s.total), 0);
+    const total = feitas.filter((o) => String(o.status).toLowerCase() !== "recusada").reduce((a, o) => a + valorOS(o), 0) + vendas.filter((s) => { const st = STATUS_VENDA(s); return !st || st[0] === "Pago"; }).reduce((a, s) => a + num(s.total), 0);
     const linhas = [
-      ...feitas.map((o) => ({ os: o, dt: o.delivery_date || o.completion_date || o.entry_date, t: `${o.number} · ${eqNome(o.equipment_id)}`, s: `${String(o.status).toLowerCase() === "recusada" ? "Orçamento recusado" + (o.completion_date ? " em " + dataBR(o.completion_date) : "") : o.delivery_date ? "Entregue em " + dataBR(o.delivery_date) : "Encerrada"}${o.payment_method ? " · " + o.payment_method : ""}`, v: String(o.status).toLowerCase() === "recusada" ? 0 : valorOS(o) })),
-      ...vendas.map((s) => ({ os: false, dt: s.date, t: (s.items || []).map((i) => i.description).filter(Boolean).join(", ") || "Compra na loja", s: `Compra em ${dataBR(s.date)}${s.payment_method ? " · " + s.payment_method : ""}`, v: num(s.total) }))
+      ...feitas.map((o) => ({ os: o, dt: o.delivery_date || o.completion_date || o.entry_date, t: `${o.number} · ${eqNome(o.equipment_id)}`, s: `${String(o.status).toLowerCase() === "recusada" ? "Orçamento recusado" + (o.completion_date ? " em " + dataBR(o.completion_date) : "") : o.delivery_date ? "Entregue em " + dataBR(o.delivery_date) : "Encerrada"}${o.payment_method ? " · " + o.payment_method : ""}`, v: String(o.status).toLowerCase() === "recusada" ? 0 : valorOS(o) }))
     ].sort((a, b) => String(b.dt || "").localeCompare(String(a.dt || "")));
     $("v-hi").innerHTML = `<div class="pc-resumo"><div class="pc-cartao"><b>${feitas.filter((o) => String(o.status).toLowerCase() !== "recusada").length}</b><span>serviços concluídos</span></div><div class="pc-cartao"><b>${brl(total)}</b><span>total pago em serviços e compras</span></div><div class="pc-cartao"><b>${eqs.length}</b><span>equipamentos cadastrados</span></div></div>`
       + (linhas.length ? '<div class="pc-cartao"><ul class="pc-hist">' + linhas.map((l) => {
@@ -552,7 +583,7 @@
           ? `<li class="pc-hist-os"><details><summary class="pc-hist-linha">${linha}<i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></summary><div class="pc-hist-det">${corpoOS(l.os, true)}</div></details></li>`
           : `<li><div class="pc-hist-linha">${linha}</div></li>`;
       }).join("") + "</ul></div>"
-        : '<div class="pc-cartao"><p>Seu histórico aparece aqui depois do primeiro atendimento.</p></div>');
+        : '<div class="pc-cartao"><p>Suas ordens de serviço encerradas aparecem aqui. As compras ficam na aba Compras.</p></div>');
   }
 
   async function carregarAnexos(id) {
@@ -580,13 +611,13 @@
     $("fPrimeiro").classList.add("hide"); $("fLogin").classList.remove("hide"); $("senhaLogin").value = "";
   }
   function aba(id) {
-    ["os", "eq", "pr", "hi"].forEach((k) => { const on = k === id; $("t-" + k).setAttribute("aria-selected", String(on)); $("v-" + k).classList.toggle("hide", !on); });
+    ["os", "eq", "pr", "co", "hi"].forEach((k) => { const on = k === id; $("t-" + k).setAttribute("aria-selected", String(on)); $("v-" + k).classList.toggle("hide", !on); });
   }
 
   /* ---------------- Eventos ---------------- */
-  ["os", "eq", "pr", "hi"].forEach((k) => $("t-" + k).addEventListener("click", () => aba(k)));
+  ["os", "eq", "pr", "co", "hi"].forEach((k) => $("t-" + k).addEventListener("click", () => aba(k)));
   document.querySelector(".pc-abas").addEventListener("keydown", (e) => {
-    const ks = ["os", "eq", "pr", "hi"], cur = ks.findIndex((k) => $("t-" + k).getAttribute("aria-selected") === "true");
+    const ks = ["os", "eq", "pr", "co", "hi"], cur = ks.findIndex((k) => $("t-" + k).getAttribute("aria-selected") === "true");
     if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const n = (cur + (e.key === "ArrowRight" ? 1 : ks.length - 1)) % ks.length; aba(ks[n]); $("t-" + ks[n]).focus(); }
   });
   $("v-hi").addEventListener("click", (e) => {
