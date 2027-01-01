@@ -167,8 +167,8 @@
     const at = passoDe(o), fim = String(o.status).toLowerCase() === "entregue", ps = passosDe(o), hs = horaEtapa(o);
     return `<ol class="pc-tl n${ps.length}" aria-label="Andamento da ordem de serviço">` + ps.map((p, i) => {
       const cl = i < at || fim ? "feito" : i === at ? "atual" : "";
-      const h = cl && hs[p.nome] ? `<small class="pc-tlh">${esc(dataHora(hs[p.nome]))}</small>` : "";
-      return `<li class="${cl}"${cl === "atual" ? ' aria-current="step"' : ""}><span class="pt">${cl === "feito" ? "✓" : i + 1}</span>${esc(nomePasso(o, i))}${h}</li>`;
+      const h = cl && hs[p.nome] ? `<small class="pc-tlh">${esc(dataHora(hs[p.nome]).replace(" às ", " · "))}</small>` : cl === "feito" ? '<small class="pc-tlh sem">sem horário registrado</small>' : "";
+      return `<li class="${cl}"${cl === "atual" ? ' aria-current="step"' : ""}><span class="pt" aria-hidden="true">${cl === "feito" ? '<i class="fa-solid fa-check"></i>' : i + 1}</span><span class="nm">${esc(nomePasso(o, i))}</span>${h}</li>`;
     }).join("") + "</ol>" + registro(o);
   }
   function itensFinanceiros(o, leitura) {
@@ -258,24 +258,47 @@
   };
 
   let abrirTodas = false;
+  /* Resumo do que foi feito, no topo da OS encerrada */
+  function resumoFeito(o) {
+    const fb = o.financial_breakdown || {}, itens = Array.isArray(fb.items) ? fb.items : [];
+    const recusada = String(o.status).toLowerCase() === "recusada";
+    const desc = (i) => String(i.description || i.name || i.title || "").trim();
+    const norm = (t) => String(t || "").toLowerCase().replace(/\s+/g, " ").trim();
+    const hs = horaEtapa(o);
+    const exec = hs["Em manutenção"] || hs["Pronto para retirada"] || o.completion_date;
+    const feitos = itens.filter((i) => i.approval_status !== "rejected" && desc(i));
+    const recusados = itens.filter((i) => i.approval_status === "rejected" && desc(i));
+    const vistos = new Set(itens.map((i) => norm(desc(i))));
+    const extras = (Array.isArray(o.history) ? o.history : []).filter((h) => h.type !== "status" && String(h.description || "").trim() && !vistos.has(norm(h.description)));
+    const quando = (i) => [i.customer_decision_at ? "Aprovado em " + dataHora(i.customer_decision_at) : "", exec && !recusada ? "executado em " + dataBR(exec) : ""].filter(Boolean).join(" · ");
+    const li = (titulo, sub, v) => `<li><div><b>${esc(titulo)}</b>${sub ? `<small>${esc(sub)}</small>` : ""}</div>${v > 0 ? `<span class="v">${brl(v)}</span>` : ""}</li>`;
+    const linhas = feitos.map((i) => li(desc(i), quando(i), num(i.value)))
+      .concat(extras.map((h) => li((/pe[cç]a|part/i.test(h.type || "") ? "Peça: " : "") + String(h.description).trim(), h.date ? dataBR(h.date) : "", num(h.value || h.amount))));
+    const pago = recusada ? 0 : num(o.final_value) > 0 ? num(o.final_value) : num(fb.approved_total);
+    const titulo = recusada ? "Orçamento recusado" : "O que foi feito";
+    const sub = recusada ? (o.completion_date ? "Encerrada em " + dataBR(o.completion_date) : "")
+      : [exec ? "Executado em " + dataBR(exec) : "", o.delivery_date ? "entregue em " + dataBR(o.delivery_date) : ""].filter(Boolean).join(", ");
+    return `<section class="pc-feito"><h3><i class="fa-solid ${recusada ? "fa-ban" : "fa-circle-check"}" aria-hidden="true"></i> ${titulo}</h3>`
+      + (sub ? `<p class="pc-feito-sub">${esc(sub)}</p>` : "")
+      + (linhas.length ? `<ul class="pc-feito-lista">${linhas.join("")}</ul>` : (recusada ? "" : '<p class="pc-mute">Os serviços desta OS não foram detalhados no sistema. Fale com a loja se quiser o detalhe.</p>'))
+      + (o.final_report ? `<div class="pc-solucao"><small>${recusada ? "Diagnóstico" : "Solução aplicada (laudo técnico)"}</small><p>${esc(o.final_report)}</p></div>` : "")
+      + (recusados.length ? `<p class="pc-recusados">Você recusou: ${recusados.map((i) => esc(desc(i)) + " (" + brl(i.value) + ")").join(", ")}</p>` : "")
+      + `<div class="pc-pago"><span>${recusada ? "Valor cobrado" : "Você pagou"}</span><b>${brl(pago)}</b>${!recusada && o.payment_method ? `<small>${esc(o.payment_method)}</small>` : ""}</div></section>`;
+  }
   /* Corpo da OS, usado nas OS em andamento e, só leitura, nas do Histórico */
   function corpoOS(o, leitura) {
     const fb = o.financial_breakdown || {};
     const pend = !leitura && num(fb.pending_total) > 0;
     const msg = encodeURIComponent(`Olá! Sobre a ${o.number || "minha OS"}: `);
-    const fim = num(o.final_value) > 0 ? num(o.final_value) : num(fb.approved_total);
-    return linhaTempo(o)
+    return (leitura ? resumoFeito(o) : "") + linhaTempo(o)
       + `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
       + (!leitura && o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
       + (o.completion_date ? `<div><small>Finalizada</small><b>${esc(dataBR(o.completion_date))}</b></div>` : "")
       + (o.delivery_date ? `<div><small>Entregue</small><b>${esc(dataBR(o.delivery_date))}</b></div>` : "")
-      + (leitura && o.payment_method ? `<div><small>Pagamento</small><b>${esc(o.payment_method)}</b></div>` : "")
       + (o.reported_issue ? `<div><small>Defeito relatado</small><b>${esc(o.reported_issue)}</b></div>` : "") + "</div>"
       + equipOS(o)
-      + (o.final_report ? `<p class="pc-laudo"><b>Laudo técnico:</b> ${esc(o.final_report)}</p>` : "")
-      + itensFinanceiros(o, leitura)
-      + (leitura ? `<div class="pc-total"><span>${String(o.status).toLowerCase() === "recusada" ? "Valor cobrado" : "Valor final"}</span><b>${brl(String(o.status).toLowerCase() === "recusada" ? 0 : fim)}</b></div>`
-        : `<div class="pc-total"><span>Aprovado até agora</span><b>${brl(fb.approved_total)}</b></div>`)
+      + (!leitura && o.final_report ? `<p class="pc-laudo"><b>Laudo técnico:</b> ${esc(o.final_report)}</p>` : "")
+      + (leitura ? "" : itensFinanceiros(o, false) + `<div class="pc-total"><span>Aprovado até agora</span><b>${brl(fb.approved_total)}</b></div>`)
       + (pend ? `<p class="pc-aviso">Falta decidir ${brl(fb.pending_total)} em serviços. Aprove ou recuse cada item acima.</p>` : "")
       + (leitura ? "" : `<div id="conf-${esc(o.id)}"></div>`)
       + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta OS</a>`
