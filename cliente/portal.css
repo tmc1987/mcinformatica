@@ -212,3 +212,5 @@ summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-off
 .pc-pago span { color: var(--mc-texto); }
 .pc-pago b { font-size: 1.3rem; color: var(--mc-tinta); }
 .pc-pago small { color: var(--mc-texto); }
+.pc-item > .pc-tag, .pc-item > .pc-incl { grid-column: 1 / -1; justify-self: start; }
+.pc-item > .pc-tag i { margin-right: 4px; }

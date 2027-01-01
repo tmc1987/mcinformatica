@@ -346,8 +346,12 @@
   const valorItem = (i) => num(i.total ?? num(i.quantity) * num(i.unit_price));
   function totaisProposta(p, itens) {
     /* Começa com o que o cliente já recusou antes, se ele já respondeu */
-    if (!forasProp[p.id]) forasProp[p.id] = new Set(itens.filter((i) => i.approval_status === "rejected").map((i) => i.id));
+    /* Item aprovado fica travado. Depois da 1ª aprovação, os que ficaram de fora
+       começam desmarcados e o cliente só pode incluir algum deles. */
+    const temAprov = itens.some((i) => i.approval_status === "approved");
+    if (!forasProp[p.id]) forasProp[p.id] = new Set(itens.filter((i) => temAprov ? i.approval_status !== "approved" : i.approval_status === "rejected").map((i) => i.id));
     const fora = forasProp[p.id];
+    itens.forEach((i) => { if (i.approval_status === "approved") fora.delete(i.id); });
     /* Itens sempre independentes: o total é a soma dos itens menos o desconto
        (no modo "opções" do MC Tech o total gravado é só o maior item). */
     const cheio = itens.reduce((a, i) => a + valorItem(i), 0);
@@ -357,7 +361,11 @@
     const parcial = escolhidos.reduce((a, i) => a + valorItem(i), 0);
     /* Desconto repartido na proporção do valor escolhido */
     const pedido = cheio > 0 ? arred(Math.max(parcial - desc * parcial / cheio, 0)) : 0;
-    return { base, pedido, escolhidos, fora };
+    const aprovados = itens.filter((i) => i.approval_status === "approved");
+    const novos = escolhidos.filter((i) => i.approval_status !== "approved");
+    const jaAprov = aprovados.reduce((a, i) => a + valorItem(i), 0);
+    const valorJa = cheio > 0 ? arred(Math.max(jaAprov - desc * jaAprov / cheio, 0)) : 0;
+    return { base, pedido, escolhidos, fora, aprovados, novos, valorJa };
   }
   function cartaoProposta(p) {
     const st = String(p.status || "").toLowerCase(), ate = validadeAte(p);
@@ -369,34 +377,46 @@
       : st === "pendente" && respondeu ? ["Resposta enviada", "ok"]
       : (STATUS_PROP[st] || [p.status || "Proposta", ""]);
     const aberta = st === "pendente" && !vencida;
-    const decide = DECIDE_PROPOSTA && aberta && itens.length > 0;
-    const modo = decide && itens.length > 1 ? (modoProp[p.id] || "completa") : "completa";
     const t = totaisProposta(p, itens);
+    const jaAprovou = t.aprovados.length > 0;
+    const restantes = itens.length - t.aprovados.length;
+    const decide = DECIDE_PROPOSTA && aberta && itens.length > 0 && restantes > 0;
+    const modo = jaAprovou ? "incluir" : decide && itens.length > 1 ? (modoProp[p.id] || "completa") : "completa";
     const recusouParte = itens.some((i) => i.approval_status === "rejected") && itens.some((i) => i.approval_status === "approved");
-    const mudou = (modo === "escolher" && t.fora.size > 0) || recusouParte;
+    const mudou = (modo === "escolher" && t.fora.size > 0) || recusouParte || (jaAprovou && restantes > 0);
     const msg = encodeURIComponent(`Olá! Sobre a proposta ${p.number || ""}: `);
     const info = [["Data", dataBR(p.date)], ["Válida até", ate ? dataBR(ate) : ""], ["Prazo de entrega", p.delivery_time], ["Garantia", p.warranty], ["Envio", p.shipping_method]].filter(([, v]) => v);
     const pid = esc(p.id);
 
     const linhaItem = (i) => {
       const iid = esc(i.id), tirado = t.fora.has(i.id), dec = i.approval_status;
-      const marca = modo === "escolher"
-        ? `<label class="pc-incl"><input type="checkbox" data-pritem="${iid}" data-prop="${pid}"${tirado ? "" : " checked"}> <span>${tirado ? "Fora do pedido" : "No pedido"}</span></label>`
-        : (dec === "approved" ? '<span class="pc-tag ok">Aprovado</span>' : dec === "rejected" ? '<span class="pc-tag">Recusado</span>' : "");
-      return `<div class="pc-item${tirado && modo === "escolher" ? " pc-fora" : ""}"><p>${esc(i.description)}<br><small>${esc(num(i.quantity))} × ${brl(i.unit_price)}</small></p><p class="v">${brl(valorItem(i))}</p>${marca}</div>`;
+      const quando = i.customer_decision_at ? " em " + dataHora(i.customer_decision_at) : "";
+      const marca = dec === "approved"
+        ? `<span class="pc-tag ok"><i class="fa-solid fa-lock" aria-hidden="true"></i> Aprovado${esc(quando)}</span>`
+        : modo === "escolher"
+          ? `<label class="pc-incl"><input type="checkbox" data-pritem="${iid}" data-prop="${pid}"${tirado ? "" : " checked"}> <span>${tirado ? "Fora do pedido" : "No pedido"}</span></label>`
+          : modo === "incluir" && decide
+            ? `<label class="pc-incl"><input type="checkbox" data-pritem="${iid}" data-prop="${pid}"${tirado ? "" : " checked"}> <span>${tirado ? "Incluir no pedido" : "Vai entrar no pedido"}</span></label>`
+            : (dec === "rejected" ? '<span class="pc-tag">Ficou de fora</span>' : "");
+      return `<div class="pc-item${tirado && (modo === "escolher" || modo === "incluir") ? " pc-fora" : ""}"><p>${esc(i.description)}<br><small>${esc(num(i.quantity))} × ${brl(i.unit_price)}</small></p><p class="v">${brl(valorItem(i))}</p>${marca}</div>`;
     };
 
     return `<details class="pc-cartao pc-os"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>Proposta ${esc(p.number || "")}</h2><p class="pc-mute">${esc(dataBR(p.date))}</p></div><span class="pc-osdir"><span class="pc-tag ${tom}">${esc(rot)}</span><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
       + (info.length ? '<div class="pc-meta">' + info.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join("") + "</div>" : "")
-      + (decide && itens.length > 1 ? `<div class="pc-modos" role="group" aria-label="Como ver a proposta"><button type="button" data-prmodo="completa" data-prop="${pid}" aria-pressed="${modo === "completa"}">Proposta completa</button><button type="button" data-prmodo="escolher" data-prop="${pid}" aria-pressed="${modo === "escolher"}">Escolher itens</button></div>`
+      + (decide && !jaAprovou && itens.length > 1 ? `<div class="pc-modos" role="group" aria-label="Como ver a proposta"><button type="button" data-prmodo="completa" data-prop="${pid}" aria-pressed="${modo === "completa"}">Proposta completa</button><button type="button" data-prmodo="escolher" data-prop="${pid}" aria-pressed="${modo === "escolher"}">Escolher itens</button></div>`
         + (modo === "escolher" ? '<p class="pc-mute pc-dica">Desmarque o que você não quer agora. O total e as parcelas mudam na hora.</p>' : "") : "")
+      + (modo === "incluir" && decide ? `<p class="pc-mute pc-dica">Os itens aprovados já estão com a loja e não precisam ser aprovados de novo. Se quiser, marque algum item que ficou de fora pra incluir no pedido${ate ? " até " + esc(dataBR(ate)) : ""}.</p>` : "")
       + (itens.length ? '<div class="pc-itens">' + itens.map(linhaItem).join("") + "</div>" : "")
       + (num(p.discount) > 0 ? `<div class="pc-total"><span>Desconto</span><b>− ${brl(p.discount)}</b></div>` : "")
       + `<div class="pc-total${mudou ? " pc-riscado" : ""}"><span>Total da proposta</span><b>${brl(t.base)}</b></div>`
-      + (mudou ? `<div class="pc-total pc-pedido"><span>${recusouParte ? "Você aprovou" : "Seu pedido"}: ${t.escolhidos.length} de ${itens.length} itens</span><b>${brl(t.pedido)}</b></div>` : "")
+      + (jaAprovou ? `<div class="pc-total pc-pedido"><span>Você já aprovou: ${t.aprovados.length} de ${itens.length} itens</span><b>${brl(t.valorJa)}</b></div>`
+          + (t.novos.length ? `<div class="pc-total pc-pedido"><span>Com ${t.novos.length === 1 ? "o item novo" : "os " + t.novos.length + " itens novos"}: ${t.escolhidos.length} itens</span><b>${brl(t.pedido)}</b></div>` : "")
+        : mudou ? `<div class="pc-total pc-pedido"><span>${recusouParte ? "Você aprovou" : "Seu pedido"}: ${t.escolhidos.length} de ${itens.length} itens</span><b>${brl(t.pedido)}</b></div>` : "")
       + formasPagamento(mudou ? t.pedido : t.base)
-      + (decide && respondeu ? '<p class="pc-mute pc-dica">A loja já recebeu a sua resposta. Enquanto a proposta estiver válida, você pode mudar a escolha e enviar de novo.</p>' : "")
-      + (decide ? `<div id="pconf-${pid}"></div><div class="pc-acoes"><button class="pc-bt ok" type="button" data-prdecidir="approved" data-prop="${pid}"${t.escolhidos.length ? "" : " disabled"}>${t.escolhidos.length === itens.length ? "Aprovar a proposta" : `Aprovar ${t.escolhidos.length} ${t.escolhidos.length === 1 ? "item" : "itens"}`}</button><button class="pc-bt" type="button" data-prdecidir="rejected" data-prop="${pid}">Recusar a proposta</button></div>`
+      + (decide && respondeu && !jaAprovou ? '<p class="pc-mute pc-dica">A loja já recebeu a sua resposta. Enquanto a proposta estiver válida, você ainda pode aprovar itens.</p>' : "")
+      + (decide && jaAprovou ? `<div id="pconf-${pid}"></div><div class="pc-acoes"><button class="pc-bt ok" type="button" data-prdecidir="approved" data-prop="${pid}"${t.novos.length ? "" : " disabled"}>${t.novos.length ? `Incluir ${t.novos.length} ${t.novos.length === 1 ? "item" : "itens"} no pedido` : "Marque um item pra incluir"}</button></div>`
+        : decide ? `<div id="pconf-${pid}"></div><div class="pc-acoes"><button class="pc-bt ok" type="button" data-prdecidir="approved" data-prop="${pid}"${t.escolhidos.length ? "" : " disabled"}>${t.escolhidos.length === itens.length ? "Aprovar a proposta" : `Aprovar ${t.escolhidos.length} ${t.escolhidos.length === 1 ? "item" : "itens"}`}</button><button class="pc-bt" type="button" data-prdecidir="rejected" data-prop="${pid}">Recusar a proposta</button></div>`
+        : jaAprovou && aberta ? '<p class="pc-mute pc-dica">Todos os itens desta proposta já foram aprovados e estão com a loja.</p>'
         : (aberta ? '<p class="pc-aviso">Pra aprovar ou tirar dúvidas sobre esta proposta, fale com a loja pelo WhatsApp.</p>' : ""))
       + `<div class="pc-acoes"><a class="pc-bt whats" href="${WA + msg}" target="_blank" rel="noopener"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i> Falar sobre esta proposta</a></div></details>`;
   }
@@ -406,7 +426,16 @@
     if (!p) return;
     const itens = p.items || [], t = totaisProposta(p, itens), alvo = $("pconf-" + id);
     const recusarTudo = decisao === "rejected";
+    if (t.aprovados.length && (recusarTudo || !t.novos.length)) return;
     const fora = recusarTudo ? itens : itens.filter((i) => t.fora.has(i.id));
+    if (t.aprovados.length) {
+      alvo.innerHTML = `<div class="pc-aviso" role="alertdialog" aria-labelledby="pct-${esc(id)}"><p id="pct-${esc(id)}"><b>Incluir ${t.novos.length} ${t.novos.length === 1 ? "item" : "itens"} no pedido?</b></p>`
+        + '<ul class="pc-lista">' + t.novos.map((i) => `<li>${esc(i.description)} · ${brl(valorItem(i))}</li>`).join("") + "</ul>"
+        + `<p class="pc-mute">Seu pedido passa a ter ${t.escolhidos.length} itens, no total de ${brl(t.pedido)}. Os itens que você já aprovou continuam como estão.</p>`
+        + `<div class="pc-acoes"><button class="pc-bt ok" type="button" data-prconfirmar="approved" data-prop="${esc(id)}">Sim, incluir</button><button class="pc-bt" type="button" data-prvoltar="${esc(id)}">Voltar</button></div></div>`;
+      alvo.querySelector("[data-prconfirmar]").focus();
+      return;
+    }
     alvo.innerHTML = `<div class="pc-aviso" role="alertdialog" aria-labelledby="pct-${esc(id)}"><p id="pct-${esc(id)}"><b>${recusarTudo ? "Recusar toda a proposta?" : `Aprovar ${t.escolhidos.length} ${t.escolhidos.length === 1 ? "item" : "itens"} por ${brl(t.pedido)}?`}</b></p>`
       + (!recusarTudo ? '<ul class="pc-lista">' + t.escolhidos.map((i) => `<li>${esc(i.description)} · ${brl(valorItem(i))}</li>`).join("") + "</ul>" : "")
       + (fora.length && !recusarTudo ? `<p class="pc-mute">Ficam de fora: ${fora.map((i) => esc(i.description)).join("; ")}.</p>` : "")
@@ -419,7 +448,9 @@
     const p = (dados.proposals || []).find((x) => x.id === id);
     if (!p) return;
     const itens = p.items || [], t = totaisProposta(p, itens);
+    if (decisao === "rejected" && t.aprovados.length) return;
     const aprovados = decisao === "approved" ? t.escolhidos.map((i) => i.id) : [];
+    t.aprovados.forEach((i) => { if (!aprovados.includes(i.id)) aprovados.push(i.id); });
     const recusados = itens.map((i) => i.id).filter((x) => !aprovados.includes(x));
     const campo = $("pmot-" + id), motivo = campo ? campo.value.trim().slice(0, 1000) : "";
     botao.disabled = true;
@@ -428,7 +459,7 @@
       delete forasProp[id]; delete modoProp[id];
       dados = await api("/customer/home"); render(); aba("pr");
       const novo = $("pconf-" + id) || $("v-pr");
-      novo.insertAdjacentHTML("afterbegin", `<p class="pc-aviso" role="status">${decisao === "approved" ? "Pedido enviado. A loja já foi avisada e vai combinar o pagamento e a entrega com você." : "Proposta recusada. A loja já foi avisada."}</p>`);
+      novo.insertAdjacentHTML("afterbegin", `<p class="pc-aviso" role="status">${decisao === "approved" && t.aprovados.length ? "Itens incluídos no pedido. A loja já foi avisada." : decisao === "approved" ? "Pedido enviado. A loja já foi avisada e vai combinar o pagamento e a entrega com você." : "Proposta recusada. A loja já foi avisada."}</p>`);
     } catch (e) {
       tratarErro(e); botao.disabled = false;
       const alvo = $("pconf-" + id);
@@ -548,6 +579,8 @@
     const cx = e.target.closest("[data-pritem]");
     if (!cx) return;
     const id = cx.getAttribute("data-prop"), it = cx.getAttribute("data-pritem");
+    const pr = (dados.proposals || []).find((x) => x.id === id);
+    if (pr && (pr.items || []).some((i) => i.id === it && i.approval_status === "approved")) return renderPropostas();
     const s = forasProp[id] || (forasProp[id] = new Set());
     if (cx.checked) s.delete(it); else s.add(it);
     renderPropostas();
