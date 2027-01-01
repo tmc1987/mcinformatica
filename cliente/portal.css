@@ -244,3 +244,12 @@ summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-off
 .pc-prazo, .pc-andam { display: block; margin-top: 4px; font-size: .84rem; color: var(--mc-texto); }
 .pc-prazo i { color: var(--mc-azul); margin-right: 4px; }
 .pc-andam .pc-tag { font-size: .78rem; padding: 2px 10px; }
+.pc-peca { margin: 16px 0 6px; padding: 14px 18px; border-radius: 14px; border: 1px solid; }
+.pc-peca.warn { background: #fff8e6; border-color: #f3d48a; }
+.pc-peca.ok { background: #eaf8ef; border-color: #9fdcb5; }
+.pc-peca h3 { margin: 0 0 8px; font-size: 1.02rem; color: var(--mc-tinta); display: flex; gap: 10px; align-items: center; }
+.pc-peca.warn h3 i { color: #b7791f; }
+.pc-peca.ok h3 i { color: #1f8a4c; }
+.pc-peca ul { margin: 0; padding-left: 18px; color: var(--mc-tinta); }
+.pc-peca li { margin: 3px 0; }
+.pc-peca p { margin: 8px 0 0; font-size: .9rem; color: var(--mc-texto); }

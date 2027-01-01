@@ -103,21 +103,32 @@
     const pz = prazoItem(i);
     const a = ANDAMENTO[String(i.fulfillment_status || "").toLowerCase()];
     const nota = String(i.fulfillment_note || "").trim();
-    return (pz ? `<small class="pc-prazo"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Prazo de entrega: ${esc(pz)}</small>` : "")
+    const esperando = i.approval_status === "approved" && i.expected_date && !String(i.fulfillment_status || "").trim()
+      ? `<small class="pc-andam"><span class="pc-tag warn">Aguardando chegada · previsão ${esc(dataBR(i.expected_date))}</span></small>` : "";
+    return esperando + (pz ? `<small class="pc-prazo"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Prazo de entrega: ${esc(pz)}</small>` : "")
       + (a || nota ? `<small class="pc-andam">${a ? `<span class="pc-tag ${a[1]}">${esc(a[0])}</span>` : ""}${nota ? " " + esc(nota) : ""}${i.fulfillment_updated_at ? ` <span class="pc-mute">· atualizado em ${esc(dataHora(i.fulfillment_updated_at))}</span>` : ""}</small>` : "");
   }
-  /* Peça da OS: previsão de chegada e chegada, lidas do histórico */
+  /* Peça da OS: aviso em destaque por peça aprovada com previsão de chegada.
+     Recebida = linha do histórico com legacy_source "part-receipt:<id do item>". */
   function pecaOS(o) {
-    const linhas = (Array.isArray(o.history) ? o.history : []).concat((((o.financial_breakdown || {}).items) || []).map((i) => ({ description: i.description, date: i.customer_decision_at })));
-    let prev = "", chegou = "";
-    linhas.forEach((h) => {
-      const d = String(h.description || "");
-      const m = d.match(/previs[aã]o de chegada:?\s*(\d{2}\/\d{2}\/\d{4})/i);
-      if (m) prev = m[1];
-      if (/pe[cç]a (chegou|recebida)|chegada da pe[cç]a|recebimento da pe[cç]a/i.test(d) && h.date) chegou = h.date;
+    const itens = (((o.financial_breakdown || {}).items) || []).filter((i) =>
+      i.approval_status === "approved" && /venda|pe[cç]a|produto|part/i.test(String(i.item_type || i.type || "")) &&
+      /aguardando pe[cç]a|previs[aã]o de chegada/i.test(String(i.description || "")));
+    if (!itens.length) return "";
+    const hist = Array.isArray(o.history) ? o.history : [];
+    const linhas = itens.map((i) => {
+      const d = String(i.description || "");
+      const m = d.match(/previs[aã]o de chegada:?\s*(\d{2}\/\d{2}\/\d{4})/i) || d.match(/(\d{2}\/\d{2}\/\d{4})/);
+      const prev = m ? m[1] : "";
+      const nome = d.split(/[.;(]|\s[-–]\s|disponibilidade|previs[aã]o/i)[0].trim() || "Peça";
+      const ids = [i.id, i.history_id].filter(Boolean).map(String);
+      const rec = hist.find((h) => { const ls = String(h.legacy_source || ""); return ls.startsWith("part-receipt:") && ids.includes(ls.slice(13)); });
+      return { nome, prev, chegou: rec ? rec.date : "" };
     });
-    if (!prev && !chegou) return "";
-    return chegou ? `<div><small>Peça</small><b>Chegou em ${esc(dataBR(chegou))}</b></div>` : `<div><small>Previsão da peça</small><b>${esc(prev)}</b></div>`;
+    const todas = linhas.every((l) => l.chegou);
+    return `<section class="pc-peca ${todas ? "ok" : "warn"}" aria-label="Peça da OS"><h3><i class="fa-solid ${todas ? "fa-box-open" : "fa-truck-fast"}" aria-hidden="true"></i> ${todas ? "Peça recebida pela loja" : "Aguardando peça para o seu equipamento"}</h3><ul>`
+      + linhas.map((l) => `<li><b>${esc(l.nome)}:</b> ${l.chegou ? `chegou em ${esc(dataBR(l.chegou))}${l.prev ? ` (previsão era ${esc(l.prev)})` : ""}` : `aguardando chegada${l.prev ? ` · previsão ${esc(l.prev)}` : ""}`}</li>`).join("")
+      + "</ul>" + (todas ? "" : '<p>Assim que a peça chegar, a loja confirma o recebimento e a OS entra na fila de manutenção. A chegada pode acontecer antes da previsão.</p>') + "</section>";
   }
   const passosDe = (o) => PASSOS.filter((p) => !p.peca || temPeca(o));
   const passoDe = (o) => {
@@ -336,10 +347,9 @@
     const fb = o.financial_breakdown || {};
     const pend = !leitura && num(fb.pending_total) > 0;
     const msg = encodeURIComponent(`Olá! Sobre a ${o.number || "minha OS"}: `);
-    return (leitura ? resumoFeito(o) : "") + linhaTempo(o)
+    return (leitura ? resumoFeito(o) : pecaOS(o)) + linhaTempo(o)
       + (leitura ? "" : `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
       + (!leitura && o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
-      + (!leitura ? pecaOS(o) : "")
       + (o.completion_date ? `<div><small>Finalizada</small><b>${esc(dataBR(o.completion_date))}</b></div>` : "")
       + (o.delivery_date ? `<div><small>Entregue</small><b>${esc(dataBR(o.delivery_date))}</b></div>` : "")
       + (o.reported_issue ? `<div><small>Defeito relatado</small><b>${esc(o.reported_issue)}</b></div>` : "") + "</div>")
