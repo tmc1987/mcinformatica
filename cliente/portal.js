@@ -91,6 +91,34 @@
     const itens = ((o.financial_breakdown || {}).items) || [];
     return itens.some((i) => /aguardando pe[cç]a|previs[aã]o de chegada/i.test(String(i.description || "")));
   };
+  /* Prazo de entrega e andamento por item (proposta e compra). Campos opcionais do servidor:
+     delivery_time (texto), expected_date (data), fulfillment_status, fulfillment_note, fulfillment_updated_at. */
+  const ANDAMENTO = { aguardando_peca: ["Aguardando peça", "warn"], encomendado: ["Encomendado", "warn"], em_transito: ["A caminho", "warn"], chegou: ["Chegou na loja", "ok"], pronto: ["Pronto para retirada", "ok"], pronto_retirada: ["Pronto para retirada", "ok"], entregue: ["Entregue", "ok"] };
+  function prazoItem(i) {
+    const txt = String(i.delivery_time || "").trim();
+    const dt = i.expected_date ? dataBR(i.expected_date) : "";
+    return [txt, dt ? "previsão " + dt : ""].filter(Boolean).join(" · ");
+  }
+  function infoItem(i) {
+    const pz = prazoItem(i);
+    const a = ANDAMENTO[String(i.fulfillment_status || "").toLowerCase()];
+    const nota = String(i.fulfillment_note || "").trim();
+    return (pz ? `<small class="pc-prazo"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Prazo de entrega: ${esc(pz)}</small>` : "")
+      + (a || nota ? `<small class="pc-andam">${a ? `<span class="pc-tag ${a[1]}">${esc(a[0])}</span>` : ""}${nota ? " " + esc(nota) : ""}${i.fulfillment_updated_at ? ` <span class="pc-mute">· atualizado em ${esc(dataHora(i.fulfillment_updated_at))}</span>` : ""}</small>` : "");
+  }
+  /* Peça da OS: previsão de chegada e chegada, lidas do histórico */
+  function pecaOS(o) {
+    const linhas = (Array.isArray(o.history) ? o.history : []).concat((((o.financial_breakdown || {}).items) || []).map((i) => ({ description: i.description, date: i.customer_decision_at })));
+    let prev = "", chegou = "";
+    linhas.forEach((h) => {
+      const d = String(h.description || "");
+      const m = d.match(/previs[aã]o de chegada:?\s*(\d{2}\/\d{2}\/\d{4})/i);
+      if (m) prev = m[1];
+      if (/pe[cç]a (chegou|recebida)|chegada da pe[cç]a|recebimento da pe[cç]a/i.test(d) && h.date) chegou = h.date;
+    });
+    if (!prev && !chegou) return "";
+    return chegou ? `<div><small>Peça</small><b>Chegou em ${esc(dataBR(chegou))}</b></div>` : `<div><small>Previsão da peça</small><b>${esc(prev)}</b></div>`;
+  }
   const passosDe = (o) => PASSOS.filter((p) => !p.peca || temPeca(o));
   const passoDe = (o) => {
     const ps = passosDe(o), st = String(o.status || "").toLowerCase();
@@ -311,6 +339,7 @@
     return (leitura ? resumoFeito(o) : "") + linhaTempo(o)
       + (leitura ? "" : `<div class="pc-meta"><div><small>Entrada</small><b>${esc(dataBR(o.entry_date))}</b></div>`
       + (!leitura && o.estimated_deadline ? `<div><small>Previsão</small><b>${esc(dataBR(o.estimated_deadline))}</b></div>` : "")
+      + (!leitura ? pecaOS(o) : "")
       + (o.completion_date ? `<div><small>Finalizada</small><b>${esc(dataBR(o.completion_date))}</b></div>` : "")
       + (o.delivery_date ? `<div><small>Entregue</small><b>${esc(dataBR(o.delivery_date))}</b></div>` : "")
       + (o.reported_issue ? `<div><small>Defeito relatado</small><b>${esc(o.reported_issue)}</b></div>` : "") + "</div>")
@@ -416,7 +445,7 @@
           : modo === "incluir" && decide
             ? `<label class="pc-incl"><input type="checkbox" data-pritem="${iid}" data-prop="${pid}"${tirado ? "" : " checked"}> <span>${tirado ? "Incluir no pedido" : "Vai entrar no pedido"}</span></label>`
             : (dec === "rejected" ? '<span class="pc-tag">Ficou de fora</span>' : "");
-      return `<div class="pc-item${tirado && (modo === "escolher" || modo === "incluir") ? " pc-fora" : ""}"><p>${esc(i.description)}<br><small>${esc(num(i.quantity))} × ${brl(i.unit_price)}</small></p><p class="v">${brl(valorItem(i))}</p>${marca}</div>`;
+      return `<div class="pc-item${tirado && (modo === "escolher" || modo === "incluir") ? " pc-fora" : ""}"><p>${esc(i.description)}<br><small>${esc(num(i.quantity))} × ${brl(i.unit_price)}</small>${infoItem(i)}</p><p class="v">${brl(valorItem(i))}</p>${marca}</div>`;
     };
 
     return `<details class="pc-cartao pc-os"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>Proposta ${esc(p.number || "")}</h2><p class="pc-mute">${esc(dataBR(p.date))}</p></div><span class="pc-osdir"><span class="pc-tag ${tom}">${esc(rot)}</span><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
@@ -507,7 +536,7 @@
     const pagto = String(s.payment_method || "").trim();
     const desc = num(s.discount);
     return `<details class="pc-cartao pc-os"${aberta ? " open" : ""}><summary class="pc-oshead"><div><h2>${esc(titulo || "Compra na loja")}</h2><p class="pc-mute">${esc(dataBR(s.date))}${s.proposal_number ? " · da proposta " + esc(s.proposal_number) : ""}</p></div><span class="pc-osdir">${st ? `<span class="pc-tag ${st[1]}">${esc(st[0])}</span>` : ""}<b class="pc-cvalor">${brl(s.total)}</b><i class="fa-solid fa-chevron-down pc-seta" aria-hidden="true"></i></span></summary>`
-      + (itens.length ? '<div class="pc-itens">' + itens.map((i) => `<div class="pc-item"><p>${esc(i.description)}<br><small>${esc(num(i.quantity) || 1)} × ${brl(i.unit_price)}</small></p><p class="v">${brl(num(i.total) || num(i.quantity || 1) * num(i.unit_price))}</p></div>`).join("") + "</div>" : "")
+      + (itens.length ? '<div class="pc-itens">' + itens.map((i) => `<div class="pc-item"><p>${esc(i.description)}<br><small>${esc(num(i.quantity) || 1)} × ${brl(i.unit_price)}</small>${infoItem(i)}</p><p class="v">${brl(num(i.total) || num(i.quantity || 1) * num(i.unit_price))}</p></div>`).join("") + "</div>" : "")
       + (desc > 0 ? `<div class="pc-total"><span>Desconto</span><b>− ${brl(desc)}</b></div>` : "")
       + `<div class="pc-total"><span>Total da compra</span><b>${brl(s.total)}</b></div>`
       + `<div class="pc-meta"><div><small>Data</small><b>${esc(dataBR(s.date))}</b></div>${pagto ? `<div><small>Pagamento</small><b>${esc(pagto)}</b></div>` : ""}${st ? `<div><small>Situação</small><b>${esc(st[0])}</b></div>` : ""}</div>`

@@ -241,3 +241,6 @@ summary.pc-oshead:focus-visible { outline: 2px solid var(--mc-azul); outline-off
 }
 .pc-cvalor { font-size: 1.05rem; color: var(--mc-tinta); white-space: nowrap; }
 @media (max-width: 760px) { .pc-osdir { flex-wrap: wrap; justify-content: flex-end; } }
+.pc-prazo, .pc-andam { display: block; margin-top: 4px; font-size: .84rem; color: var(--mc-texto); }
+.pc-prazo i { color: var(--mc-azul); margin-right: 4px; }
+.pc-andam .pc-tag { font-size: .78rem; padding: 2px 10px; }
